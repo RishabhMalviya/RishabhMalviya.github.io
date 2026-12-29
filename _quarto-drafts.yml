@@ -1,0 +1,3 @@
+# Used by `quarto preview --profile drafts`
+website:
+  draft-mode: visible
