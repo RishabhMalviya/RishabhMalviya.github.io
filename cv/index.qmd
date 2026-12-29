@@ -1,0 +1,10 @@
+---
+title: "CV"
+toc: false
+---
+
+[Download as PDF](cv.pdf){.btn .btn-outline-primary}
+
+```{=html}
+<iframe src="cv.pdf" title="CV" style="width:100%; height:85vh; border:0;"></iframe>
+```

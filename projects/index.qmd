@@ -1,0 +1,12 @@
+---
+title: "Projects"
+description: "A selection of things I've built."
+toc: false
+listing:
+  contents: "*/index.md"
+  type: grid
+  grid-columns: 2
+  sort: "order"
+  fields: [image, title, description]
+  max-description-length: 250
+---
