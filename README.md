@@ -3,7 +3,7 @@
 Personal website, built with [Quarto](https://quarto.org/docs/download/).
 
 ```bash
-quarto preview --profile drafts   # local server with live reload, drafts visible
+quarto preview --profile drafts --render all   # local server with live reload, drafts visible
 quarto render     # build into _site/
 ```
 

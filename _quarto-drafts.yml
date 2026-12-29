@@ -1,3 +1,3 @@
-# Used by `quarto preview --profile drafts`
+# Used by `quarto preview --profile drafts --render all`
 website:
   draft-mode: visible
