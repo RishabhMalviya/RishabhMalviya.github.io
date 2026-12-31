@@ -4,7 +4,16 @@ $font-family-sans-serif: "Lexend", system-ui, sans-serif;
 $font-weight-base: 300;
 $headings-font-weight: 600;
 
+// Code: Monokai background and text (token colours come from highlight-style in _quarto.yml)
+$code-block-bg: #272822;
+$code-bg: #272822;
+$code-color: #f8f8f2;
+
 /*-- scss:rules --*/
+pre, pre code, div.sourceCode { color: $code-color; }
+:not(pre) > code { padding: 0.1em 0.35em; border-radius: 4px; }
+a > code { color: #66d9ef; }  // linked code: the normal link blue is unreadable on dark
+.code-copy-button > .bi::before { filter: invert(0.8); }
 body { line-height: 1.7; }
 .navbar { border-bottom: 1px solid rgba($body-color, 0.12); }
 .profile { float: right; width: min(280px, 40%); margin: 0 0 1.5rem 2rem; border-radius: 8px; }

@@ -42,6 +42,7 @@ format:
     toc: true
     link-external-icon: false
     code-copy: true
+    highlight-style: monokai
 
 # Allow GitHub-style lists that directly follow a paragraph
 from: markdown+lists_without_preceding_blankline
