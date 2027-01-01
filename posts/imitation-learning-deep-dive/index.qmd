@@ -1,0 +1,326 @@
+---
+title: "Imitation Learning Deep Dive"
+date: 2026-11-23
+categories: [reinforcement-learning]
+subtitle: "Why Imitation Learning Isn't Just Supervised Learning"
+aliases:
+  - /imitation-learning-deep-dive.html
+---
+
+***
+Source code is available here: [imitation-learning-deep-dive](https://github.com/RishabhMalviya/imitation-learning-deep-dive).
+
+***
+
+Everytime I try to explain a reinforcement learning concept to a friend, I inevitaby hear some version of *so it's just normal machine learning, but in a different context?* This is actually not true, and understanding why is a very informative exercise. The misconception is easiest to fall into in an imitation learning setting, so that's what I'm going to focus on here.
+
+> **NOTE**: I have tried to keep the mathematical notation to a minimum, as I want to focus on conceptual understanding rather than formalism. However, this post does assume that you understand the basic formalism of RL theory.
+
+# Environments
+Before diving into anything, I want to go over the environments that I've chosen for this post.
+
+## [PickPlaceV3](https://metaworld.farama.org/benchmark/task_descriptions/#pick-place) (Metaworld)
+PickPlaceV3 is a robotic manipulation environment from the Metaworld benchmark. The task involves controlling a robotic arm to pick up an object and place it at a target location: 
+
+{{< video imitation-learning-deep-dive/out/pick-place-v3/env_resets.mp4 >}}
+
+The [observation space](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/pick_place_v3.py#L68) includes the positions and velocities of the robot's joints, as well as the position of the object and the target. The [action space](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/pick_place_v3.py#L92) corresponds to the control commands sent to the robot's actuators.
+
+The environment [includes an oracle policy](https://github.com/Farama-Foundation/Metaworld/blob/main/metaworld/policies/sawyer_pick_place_v3_policy.py) that solves the task with a 100% success rate:
+{{< video imitation-learning-deep-dive/out/pick-place-v3/oracle__success.mp4 >}}
+
+## [LunarLanderContinuousV3](https://gymnasium.farama.org/environments/box2d/lunar_lander/) (Gymnasium)
+LunarLanderContinuousV3 is a continuous control version of the classic Lunar Lander environment. The goal is to safely land a spacecraft on the moon's surface by controlling its engines. Every reset of the environment results in a different moon terrain, as well as a slightly different initial state for the lander:
+
+{{< video imitation-learning-deep-dive/out/lunar-lander-continuous-v3/env_resets.mp4 >}}
+
+The [observation space](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/lunar_lander_continuous_v3.py#L38) in LunarLanderContinuousV3 typically includes the lander's position, velocity, angle, and angular velocity, while the [action space](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/lunar_lander_continuous_v3.py#L62) corresponds to the continuous thrust commands for the lander's two engines.
+
+Again, Gymnasium provides a [heuristic policy](https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/box2d/lunar_lander.py#L808) that solves the task with a high success rate. I have used this to generate expert demonstrations:
+
+{{< video imitation-learning-deep-dive/out/lunar-lander-continuous-v3/oracle__success.mp4 >}}
+
+## [CarRacingV3](https://gymnasium.farama.org/environments/box2d/car_racing/) (Gymnasium)
+
+CarRacingV3 is a continuous control environment where the agent must drive a car around a procedurally generated track.
+
+{{< video imitation-learning-deep-dive/out/car-racing-v3/env_resets.mp4 >}}
+
+The [observation space](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L226) includes the a bunch of dynamic variables about the car's position, velocity, and orientation, while the [action space](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L242) is very simple - consisting of acontinuous steering, acceleration, and braking signals.
+
+Gymnasium doesn't provide an oracle or this environment, but I had AI generate a [heuristic policy](https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L136) that has a ~90% success rate. I used it to generate expert demonstrations:
+
+{{< video imitation-learning-deep-dive/out/car-racing-v3/oracle__success.mp4 >}}
+
+---
+
+Ok, now let's get back to some theory:
+
+# Reinforcement Learning
+The basic goal of any reinforcement learning algorithm is to learn a policy $\pi$ that outputs an action $a_t$ given a state $s_t$. At it's core, this often boils down to training a neural network to act as a policy function $\pi_\theta(s_t) \approx a_t$:
+
+```{mermaid}
+flowchart LR
+  A["$$s_t$$"] --> B{"$$\pi_\theta$$"} --> C[$$a_t$$]
+```
+
+In most RL settings, training this policy requires a lot of clever tricks because we don't know what the optimal action $a^*_t$ is for a given $s_t$. We have to explore the environment, estimate how good an action is, and deal with the inherent instability of the entire process. 
+
+# Imitation Learning (IL)
+However, in an IL setting, you start with a dataset of expert demonstrations, and you *do* know the optimal action $a^*_t$ for each state $s_t$ in that dataset. So the process of training $\pi_\theta$ looks something like this:
+
+## Training
+1. First, you gather a set of expert demonstrations:
+   $$
+   \mathcal{D}^* = \{(s_t, a^*_t)\}_{t=1}^N
+   $$
+   where each $(s_t, a^*_t)$ pair represents the state and the corresponding action taken by the expert.
+```{mermaid}
+flowchart LR
+  A{Expert} --> B["$$𝒟^*$$"]
+```
+
+2. Next, you train your policy $\pi_\theta$ to 'imitate' the expert by minimizing the loss between its predicted actions and the expert actions on this dataset. And typically, you'd use a supervised learning loss function (like mean squared error or cross-entropy) for this:
+```{mermaid}
+flowchart LR
+  A{"$$\pi_{\theta_0}$$"} --> B(Supervised Training)
+  C{Expert} --> D["$$𝒟^*$$"] --> B
+  B --> E{"$$\pi_\theta$$"}
+```
+
+At this point, you're probably thinking: "this is basically supervised learning, but in a different context!". And you're absolutely right.
+
+In a supervised learning setting, you typically have input-output pairs and your goal is to learn a mapping from inputs to outputs. So far, imitation learning fits this mold perfectly (with the states $s_t$ as the inputs, and the expert actions $a^*_t$ as the outputs).
+
+Things start to get tricky when the policy is deployed in the real environment.
+
+### Trained Agents!
+Visually inspecting the behaviour of the trained agents when they are deployed in the environments can give us an intuitive sense of how well the imitation learning process has captured the expert's behavior:
+
+#### CarRacingV3
+Let's start with an example from the CarRacingV3Env, because the discrepancies we want to focus on show up very dramatically in it:
+
+- The learned policy often runs the car into the grass (check the 0:15 second mark)
+{{< video imitation-learning-deep-dive/out/car-racing-v3/bc_failures_oracle_successes/127858330__bc_agent.mp4 >}}
+- This is something that almost never happens in expert demonstrations. Consider the following expert demonstration on the exact same instance of the environment:
+{{< video imitation-learning-deep-dive/out/car-racing-v3/bc_failures_oracle_successes/127858330__oracle.mp4 >}}
+
+
+#### LunarLanderContinuousV3
+In this environment, we often see the trained agent 'crash-lands' the vehicle. This is in stark contrast to the expert demonstrations, where the landings are typically smooth and controlled:
+
+- The oracle is able to execute a controlled and precise landing:
+{{< video imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_failures_oracle_successes/127858328__oracle.mp4 >}}
+- In the same exact instance of the environment, the trained agent crash-lands because it switches on the bottom thruster just a tiny bit late:
+{{< video imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_failures_oracle_successes/127858328__bc_agent.mp4 >}}
+
+This is a great example, as it perfectly exemplifies how small deviations in the agent's actions (compared to the expert) - even if seemingly insignificant - can lead to drastically different outcomes in the environment.
+
+#### PickPlaceV3
+This environment is actually quite a simple one (the task is actually only one in a suite of tasks, *all* of which are supposed to be learned by *one agent*).
+
+As such, we don't see much visual difference between the expert and trained agent:
+- The oracle:
+{{< video imitation-learning-deep-dive/out/pick-place-v3/oracle__success.mp4 >}}
+- The trained agent:
+{{< video imitation-learning-deep-dive/out/pick-place-v3/bc_agent__success.mp4 >}} 
+
+However, in later sections we will see that statistical analyses bring biases and subtle discrepancies to light.
+
+---
+
+Ok, with these visual examples and intuition in mind, let's get back to some theory.
+
+# Inference in RL
+Unlike standard supervised learning, the inputs (states) that your policy encounters during deployment are influenced by the policy's own actions. This is the crux of why imitation learning, despite its superficial similarity to supervised learning, can exhibit behaviors that are not captured by traditional supervised learning theory. This is often termed *covariate shift*.
+
+## Closed-Loop Operation
+These flow charts should make the idea obvious. During training, the policy sees $(s_t, a_t)$ pairs in a vaccum:
+```{mermaid}
+flowchart LR
+  D["$$s_{t}$$"] --> A{Trained Policy} --> B[$$a_t$$]
+```
+
+But during deployment, the policy interacts with it's environment. It sends it actions to an environment:
+```{mermaid}
+flowchart LR
+  D["$$s_{t}$$"] --> A{Trained Policy} --> B[$$a_t$$] --> C{Environment}
+  
+```
+
+And that influences the state that it sees next:
+```{mermaid}
+flowchart LR
+  D["$$s_{t+1}$$"] --> A{Trained Policy} --> B[$$a_t$$] --> C{Environment} 
+  C --> D
+```
+
+> This is often called *closed-loop operation*, and it is usually the default mode when the policy is actually deployed. But you can choose to evaluate the policy in a controlled setting where the states are provided externally, rather than being influenced by the policy's own actions; this is often referred to as *open-loop evaluation*.
+
+What is important to understand is that covariate shift is an unavoidable aspect of RL. The policy is trained on a distribution of states that is generated by the expert. During deployment, it encounters a different distribution of states that is generated by its own actions. This mismatch can lead to compounding errors and poor performance, even if the policy performs well on the training data.
+
+## Trajectories
+In order to dig deeper into this, I'm going to briefly intorduce the concept of *trajectories*. A trajectory is a sequence of states and actions that an agent experiences over time:
+
+$$
+\tau = (s_0, a_0, s_1, a_1, s_2, a_2, \dots, s_T)
+$$
+
+
+This sequence depends on the policy $a_t \gets \pi(s_t)$ that the agent uses. For the expert, trajectories are generated according to the expert policy ($\tau_{\pi^*} \sim \pi^*$), while for the learned policy, trajectories are generated according to the learned policy ($\tau_{\pi_\theta} \sim \pi_\theta$). Comparing the set of states and actions in these trajectories helps us understand how the learned policy deviates from the expert and how the state distributions differ between training and deployment.
+
+---
+
+Ok, now onto the fun part of actually visualizing all of this!
+
+# Analyzing Policy Failures & Covariate Shifts
+In this section, I'm going to go beyond a visual inspection of the trained agents. I'll show you some ways to quantitatively analyze policy failures and covariate shifts by examining action discrepancies and state distributions.
+
+## Action Discrepancies
+The things we'll do here can get a bit confusing, so let's go step-by-step. First, we'll understand the underlying mathematics.
+
+### Mathematical Formulation
+We want to analyze the discrepancies between the expert's actions and the actions taken by the learned policy. However, this only makes sense if we are comparing actions taken on the same states.
+
+1. Therefore, the first thing we'll do is to choose a trajectory. Let's say we pick one of the expert demonstration trajectories $\tau \sim \pi^*$. We'll abuse notation a bit in this section and add a $\cdot^*$ to anything associated with these expert trajectories:
+$$
+\tau^* = (s_0^*, a_0^*, s_1^*, a_1^*, ..., s_T^*)
+$$
+
+2. Next, we'll query the learned policy $\pi_\theta$ on each state in $\tau^*$:
+$$
+a^\theta_t = \pi_\theta(s_t^*) \quad \forall t \in \{0, 1, ..., T-1\}
+$$
+So, $a^\theta_t$ represents the action the learned policy would have taken if it encountered the expert state $s_t^*$.
+
+> **NOTE**: This is an example of *open-loop evaluation*, where we evaluate the learned policy on the states visited by the expert, rather than letting the policy interact with the environment and generate its own states.
+
+3. Now we have a set of comparable action pairs (generated from the states $s^*_t$ visited by the oracle):
+$$
+A^* = \{(a_0^*, a^\theta_0), (a_1^*, a^\theta_1), ..., (a_{T-1}^*, a^\theta_{T-1})\} \sim \tau^*
+$$
+
+4. If we go through the same steps, but instead start with a trajectory generated by the learned policy $\tau \sim \pi_\theta$, we would obtain a different set of comparable action pairs:
+$$
+A^\theta = \{(a_0^*, a^\theta_0), (a_1^*, a^\theta_1), ..., (a_{T-1}^*, a^\theta_{T-1})\} \sim \tau^\theta
+$$
+
+> Note that we are only able to do this because we are operating in a toy setup where we have a *queryable* oracle policy. That is, we are able to do this:
+$$
+a_t^* \gets \pi^*(s^\theta_t)
+$$
+In most real-world scenarios (like self-driving), you won't have an oracle, and it definitely won't be easy to query your expert for the 'correct' action given an arbitrary state.
+
+5. Now, we can calculate the distance between each pair of actions in $A^*$ and $A^\theta$, and get two populations of *action discrepancies*:
+$$
+\Delta A^* = \{\|a_0^* - a^\theta_0\|, \|a_1^* - a^\theta_1\|, ..., \|a_{T-1}^* - a^\theta_{T-1}\|\} \sim \tau^*
+$$
+$$
+\Delta A^\theta = \{\|a_0^* - a^\theta_0\|, \|a_1^* - a^\theta_1\|, ..., \|a_{T-1}^* - a^\theta_{T-1}\|\} \sim \tau^\theta
+$$
+
+### Results
+
+#### LunarLanderContinuousV3
+Let's start with the Lunar Lander environment. If we examine the two plots, we clearly see that the action discrepancies are higher for the learned policy (BCAgent) trajectories:
+![AD_violin_lunar_lander](imitation-learning-deep-dive/out/lunar-lander-continuous-v3/action_discrepancies__violin_plot.png)
+
+If we see the action discrepancies over time, we can see that they tend to increase as time passes.
+![AD_line_lunar_lander](imitation-learning-deep-dive/out/lunar-lander-continuous-v3/action_discrepancies__line_plot.png)
+
+##### Edge Case - Long Episodes
+The plot also indicates that there must be a small number of very long episodes where the BC Agent couldn't figure out what to do. That's why there is high variability in later timesteps (where there is no corresponding data for the oracle's trajectories). Here's a video of the learned policy in one of those very long episodes:
+{{< video imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_agent__long_episode.mp4 >}}
+
+It's another great demonstration of how the trained agent can end up in states that the oracle/expert demonstrations never capture. In this case, we see the agent ending up in a state where it is just at the boundary of the landing stage. It has learned to push itself into the landing area using it's lateral thruster, but it doesn't quite know when to stop.
+
+
+#### PickPlaceV3
+Remember how we couldn't really see a difference between the oracle and the trained agent when we visually inspected them? Interstingly, the action discrepancy plots do show a clear trend (even though it is probably inconsequential in the actual environment as the trained agent's attempts all result in succesful task completion):
+![AD_violin_pick_place](imitation-learning-deep-dive/out/pick-place-v3/action_discrepancies__violin_plot.png)
+
+The line plot shows that the action discrepancy flares up somehwere in the middle of the episodes. This is likely the point when the agent is attempting to pick up the puck:
+![AD_line_pick_place](imitation-learning-deep-dive/out/pick-place-v3/action_discrepancies__line_plot.png)
+
+
+#### CarRacingV3
+For this environment, the results are a lot more chaotic (for example, the action discrepancy is larger on the oracle trajectories!). I haven't quite figured out exactly why we are seeing what we are seeing, but I suspect it has a lot to do with the fact that the oracle doesn't have a perfect success rate itself:
+![AD_violin_car_racing](imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__violin_plot.png)
+
+Nonetheless, the time series plot can help guide further investigation by telling us which timesteps to look into:
+![AD_line_car_racing](imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__line_plot.png)
+
+---
+
+Ok, now onto investigating the state distributions.
+
+## State Distributions
+I've developed some plots to visualize the difference in oracle and trained agent state distributions. But because each state is a high-dimensional (more than 2 or 3 dimensional) data point, we need to come up with some interesting statistical techniques to effectively visualize these differences.
+
+So before we get into the actual plots, we're going to understand the stats and maths used to generate those plots.
+
+### Maximum Mean Discrepancy (MMD)
+In order to understand the plots in this section, we need to take a small aside to understand Maximum Mean Discrepancy (MMD). MMD is a statistical measure that takes two populations of data points $P$ and $Q$, and outputs a number that quantifies the difference between them. In our context:
+
+> - $P$ is the set of states encountered by the expert policy (i.e., states $s_t$ coming from trajectories $\tau \sim \pi^*$)
+> - $Q$ is the set of states encountered by the learned policy (i.e., states $s_t$ coming from trajectories $\tau \sim \pi_\theta$).
+> 
+> The larger $MMD^2(P,Q)$ is, the more dissimilar the states visited by the expert and learned policies are.
+
+That is honestly all you need to know conceptually about MMD. If you want more mathematical details, you can read the next sub-section.
+
+#### Mathematical Formulation of MMD
+This is the mathematical formulation of MMD:
+$$
+\text{MMD}^2(P, Q) = \mathbb{E}_{x, x' \sim P}[k(x, x')] + \mathbb{E}_{y, y' \sim Q}[k(y, y')] - 2 \mathbb{E}_{x \sim P, y \sim Q}[k(x, y)]
+$$
+Where $k(x,y)$ is a function that is larger the closer $x$ and $y$ are to each other in the feature space. This function is often referred to as a kernel, and a common choice is the Gaussian kernel: 
+$$
+k(x,y) = \exp\left(-\frac{\|x-y\|^2}{2\sigma^2}\right)
+$$
+
+Since $k(x,y)$ is larger when $x$ and $y$ are closer, the first two terms in the MMD formula measure how similar points withing $P$ (or $Q$) are to each other, while the third term measures the similarity of pairs of points across the two distributions $P$ and $Q$. Thus, the larger the value of $MMD^2$, the more *dissimilar* the two distributions are.
+
+In practice, the expectations above just become averages over the entire set of states found in the trajectories gathered by the respective policies.
+
+#### Results
+All except car-racing show a clear trend where the MMD increases over time, indicating that the learned agent and oracles' trajectories drift from each other as timesteps increase. This makes sense, as we expect a learned agent's mistakes to compund as it operates in closed-loop fashion:
+
+##### CarRacingV3
+![MMD over timesteps car-racing](imitation-learning-deep-dive/out/car-racing-v3/state_distributions__mmd_over_time.png)
+
+##### LunarLanderContinuousV3
+![MMD over timesteps lunar-lander](imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__mmd_over_time.png)
+
+##### PickPlaceV3
+![MMD over timesteps pick-place](imitation-learning-deep-dive/out/pick-place-v3/state_distributions__mmd_over_time.png)
+
+### Witness Function Plots
+Now, actually visualizing the populations $P$ and $Q$ isn't straightforward because the data points (states) are more than 3-dimensional (although dimensionality reduction techniques can help project these points into 2D or 3D, the dimensionality reduction process can distort the underlying information). Witness functions provide an alternative.
+
+Mathematically, they are defined as follows:
+$$
+f(s) = \mathbb{E}_{x \sim P}[k(x, s)] - \mathbb{E}_{y \sim Q}[k(y, s)]
+$$
+
+> The larger the value of $f(s)$, the closer $s$ is to the distribution of states $P$ (states encountered by the expert policy) relative to distribution of states $Q$ (states encountered by the learned policy).
+
+They are a natural fit here because we can re-use many of the MMD computations for calculating the witness function of states within the two populations.
+
+Let's see this in action in our chosen environments:
+
+### Results
+These plots aren't capturing too strong of a signal. But in general, we expect the oracle states (blue) to have higher values of $f(s)$ than the learned policy's states (orange), reflecting that the oracle states are closer to the expert distribution relative to the states the learned policy encounters during its (closed-loop) rollouts.
+
+This trend is visible in all but the car-racing environment, consistent with our observations from the MMD plots:
+
+##### CarRacingV3
+![Witness function car-racing](imitation-learning-deep-dive/out/car-racing-v3/state_distributions__witness_kde.png)
+
+##### LunarLanderContinuousV3
+![Witness function lunar-lander](imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__witness_kde.png)
+
+##### PickPlaceV3
+![Witness function pick-place](imitation-learning-deep-dive/out/pick-place-v3/state_distributions__witness_kde.png)
+
+

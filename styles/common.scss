@@ -1,0 +1,25 @@
+/*-- scss:defaults --*/
+@import url("https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600&display=swap");
+$font-family-sans-serif: "Lexend", system-ui, sans-serif;
+$font-weight-base: 300;
+$headings-font-weight: 600;
+
+// Code: Monokai background and text (token colours come from highlight-style in _quarto.yml)
+$code-block-bg: #272822;
+$code-bg: #272822;
+$code-color: #f8f8f2;
+
+/*-- scss:rules --*/
+pre, pre code, div.sourceCode { color: $code-color; }
+:not(pre) > code { padding: 0.1em 0.35em; border-radius: 4px; }
+a > code { color: #66d9ef; }  // linked code: the normal link blue is unreadable on dark
+.code-copy-button > .bi::before { filter: invert(0.8); }
+body { line-height: 1.7; }
+.navbar { border-bottom: 1px solid rgba($body-color, 0.12); }
+.profile { float: right; width: min(280px, 40%); margin: 0 0 1.5rem 2rem; border-radius: 8px; }
+.caption { font-size: 0.85rem; opacity: 0.75; text-align: center; margin-bottom: 1.5rem; }
+@media (max-width: 576px) {
+  .profile { float: none; display: block; width: 100%; margin: 0 0 1.5rem; }
+}
+// Mermaid: its built-in stylesheet hardcodes dark label text, so follow the page theme instead
+svg[id^="mermaid"] :is(.nodeLabel, .edgeLabel, .katex) { color: $body-color !important; }

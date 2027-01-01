@@ -1,0 +1,48 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+    - "blog/"
+    - "cv/"
+    - "posts/*/index.*"
+    - "projects/"
+  resources:
+    - cv/cv.pdf
+
+website:
+  title: "Rishabh Malviya"
+  site-url: https://rishabhmalviya.github.io
+  description: "ML engineer who takes ML systems from research to production."
+  navbar:
+    search: true
+    right:
+      - text: Blog
+        href: blog/index.qmd
+      - text: Projects
+        href: projects/index.qmd
+      - text: CV
+        href: cv/index.qmd
+      - icon: github
+        href: https://github.com/RishabhMalviya
+        aria-label: GitHub
+      - icon: linkedin
+        href: https://www.linkedin.com/in/rish-malviya
+        aria-label: LinkedIn
+      - icon: medium
+        href: https://medium.com/@rishabh.malviya
+        aria-label: Medium
+
+format:
+  html:
+    theme:
+      light: [default, styles/light.scss, styles/common.scss]
+      dark: [default, styles/dark.scss, styles/common.scss]
+    respect-user-color-scheme: true
+    toc: true
+    link-external-icon: false
+    code-copy: true
+    highlight-style: monokai
+
+# Allow GitHub-style lists that directly follow a paragraph
+from: markdown+lists_without_preceding_blankline

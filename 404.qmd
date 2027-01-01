@@ -1,0 +1,6 @@
+---
+title: "Page not found"
+toc: false
+---
+
+That page doesn't exist. [Go back home](/).

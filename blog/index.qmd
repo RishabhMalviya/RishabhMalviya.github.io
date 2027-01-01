@@ -1,0 +1,10 @@
+---
+title: "Blog"
+toc: false
+listing:
+  contents: "../posts/*/index.*"
+  type: default
+  sort: "date desc"
+  categories: true
+  feed: true
+---
