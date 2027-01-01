@@ -244,7 +244,7 @@ The line plot shows that the action discrepancy flares up somehwere in the middl
 
 
 #### CarRacingV3
-For this environment, the results are a lot more chaotic and I haven't quite been able to tease out exactly why we are seeing what we are seeing. This is likely because I wrote a heuristic oracle that doesn't have a perfect success rate itself:
+For this environment, the results are a lot more chaotic (for example, the action discrepancy is larger on the oracle trajectories!). I haven't quite figured out exactly why we are seeing what we are seeing, but I suspect it has a lot to do with the fact that the oracle doesn't have a perfect success rate itself:
 ![AD_violin_car_racing](imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__violin_plot.png)
 
 Nonetheless, the time series plot can help guide further investigation by telling us which timesteps to look into:
@@ -264,8 +264,8 @@ In order to understand the plots in this section, we need to take a small aside 
 
 > - $P$ is the set of states encountered by the expert policy (i.e., states $s_t$ coming from trajectories $\tau \sim \pi^*$)
 > - $Q$ is the set of states encountered by the learned policy (i.e., states $s_t$ coming from trajectories $\tau \sim \pi_\theta$).
+> 
 > The larger $MMD^2(P,Q)$ is, the more dissimilar the states visited by the expert and learned policies are.
-
 
 That is honestly all you need to know conceptually about MMD. If you want more mathematical details, you can read the next sub-section.
 
@@ -283,6 +283,18 @@ Since $k(x,y)$ is larger when $x$ and $y$ are closer, the first two terms in the
 
 In practice, the expectations above just become averages over the entire set of states found in the trajectories gathered by the respective policies.
 
+#### Results
+All except car-racing show a clear trend where the MMD increases over time, indicating that the learned agent and oracles' trajectories drift from each other as timesteps increase. This makes sense, as we expect a learned agent's mistakes to compund as it operates in closed-loop fashion:
+
+##### CarRacingV3
+![MMD over timesteps car-racing](imitation-learning-deep-dive/out/car-racing-v3/state_distributions__mmd_over_time.png)
+
+##### LunarLanderContinuousV3
+![MMD over timesteps lunar-lander](imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__mmd_over_time.png)
+
+##### PickPlaceV3
+![MMD over timesteps pick-place](imitation-learning-deep-dive/out/pick-place-v3/state_distributions__mmd_over_time.png)
+
 ### Witness Function Plots
 Now, actually visualizing the populations $P$ and $Q$ isn't straightforward because the data points (states) are more than 3-dimensional (although dimensionality reduction techniques can help project these points into 2D or 3D, the dimensionality reduction process can distort the underlying information). Witness functions provide an alternative.
 
@@ -295,7 +307,20 @@ $$
 
 They are a natural fit here because we can re-use many of the MMD computations for calculating the witness function of states within the two populations.
 
-
 Let's see this in action in our chosen environments:
+
+### Results
+These plots aren't capturing too strong of a signal. But in general, we expect the oracle states (blue) to have higher values of $f(s)$ than the learned policy's states (orange), reflecting that the oracle states are closer to the expert distribution relative to the states the learned policy encounters during its (closed-loop) rollouts.
+
+This trend is visible in all but the car-racing environment, consistent with our observations from the MMD plots:
+
+##### CarRacingV3
+![Witness function car-racing](imitation-learning-deep-dive/out/car-racing-v3/state_distributions__witness_kde.png)
+
+##### LunarLanderContinuousV3
+![Witness function lunar-lander](imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__witness_kde.png)
+
+##### PickPlaceV3
+![Witness function pick-place](imitation-learning-deep-dive/out/pick-place-v3/state_distributions__witness_kde.png)
 
 
