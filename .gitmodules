@@ -2,3 +2,4 @@
 	path = posts/imitation-learning-deep-dive/imitation-learning-deep-dive
 	url = https://github.com/RishabhMalviya/imitation-learning-deep-dive
 	branch = main
+	ignore = all

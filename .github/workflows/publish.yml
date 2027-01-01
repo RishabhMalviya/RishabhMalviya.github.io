@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: true
+      # Latest commit of the branch in .gitmodules, not the one recorded in this repo
+      - run: git submodule update --init --remote
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: 1.11.10
