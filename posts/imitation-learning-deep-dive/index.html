@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.10">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="dcterms.date" content="2026-11-23">
+
+<title>Imitation Learning Deep Dive – Rishabh Malviya</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-2054e557de804ebbb42f1835f059894c.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-2054e557de804ebbb42f1835f059894c.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-2054e557de804ebbb42f1835f059894c.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-10afd39f67427511de4c1ec957d72122.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-d1ed7e68c13ec2656e337804361cffc8.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-10afd39f67427511de4c1ec957d72122.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Rishabh Malviya</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../blog/index.html"> 
+<span class="menu-text">Blog</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects/index.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../cv/index.html"> 
+<span class="menu-text">CV</span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/RishabhMalviya"> <i class="bi bi-github" role="img" aria-label="GitHub">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://www.linkedin.com/in/rish-malviya"> <i class="bi bi-linkedin" role="img" aria-label="LinkedIn">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://medium.com/@rishabh.malviya"> <i class="bi bi-medium" role="img" aria-label="Medium">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#environments" id="toc-environments" class="nav-link active" data-scroll-target="#environments">Environments</a>
+  <ul class="collapse">
+  <li><a href="#pickplacev3-metaworld" id="toc-pickplacev3-metaworld" class="nav-link" data-scroll-target="#pickplacev3-metaworld">PickPlaceV3 (Metaworld)</a></li>
+  <li><a href="#lunarlandercontinuousv3-gymnasium" id="toc-lunarlandercontinuousv3-gymnasium" class="nav-link" data-scroll-target="#lunarlandercontinuousv3-gymnasium">LunarLanderContinuousV3 (Gymnasium)</a></li>
+  <li><a href="#carracingv3-gymnasium" id="toc-carracingv3-gymnasium" class="nav-link" data-scroll-target="#carracingv3-gymnasium">CarRacingV3 (Gymnasium)</a></li>
+  </ul></li>
+  <li><a href="#reinforcement-learning" id="toc-reinforcement-learning" class="nav-link" data-scroll-target="#reinforcement-learning">Reinforcement Learning</a></li>
+  <li><a href="#imitation-learning-il" id="toc-imitation-learning-il" class="nav-link" data-scroll-target="#imitation-learning-il">Imitation Learning (IL)</a>
+  <ul class="collapse">
+  <li><a href="#training" id="toc-training" class="nav-link" data-scroll-target="#training">Training</a>
+  <ul class="collapse">
+  <li><a href="#trained-agents" id="toc-trained-agents" class="nav-link" data-scroll-target="#trained-agents">Trained Agents!</a></li>
+  </ul></li>
+  </ul></li>
+  <li><a href="#inference-in-rl" id="toc-inference-in-rl" class="nav-link" data-scroll-target="#inference-in-rl">Inference in RL</a>
+  <ul class="collapse">
+  <li><a href="#closed-loop-operation" id="toc-closed-loop-operation" class="nav-link" data-scroll-target="#closed-loop-operation">Closed-Loop Operation</a></li>
+  <li><a href="#trajectories" id="toc-trajectories" class="nav-link" data-scroll-target="#trajectories">Trajectories</a></li>
+  </ul></li>
+  <li><a href="#analyzing-policy-failures-covariate-shifts" id="toc-analyzing-policy-failures-covariate-shifts" class="nav-link" data-scroll-target="#analyzing-policy-failures-covariate-shifts">Analyzing Policy Failures &amp; Covariate Shifts</a>
+  <ul class="collapse">
+  <li><a href="#action-discrepancies" id="toc-action-discrepancies" class="nav-link" data-scroll-target="#action-discrepancies">Action Discrepancies</a>
+  <ul class="collapse">
+  <li><a href="#mathematical-formulation" id="toc-mathematical-formulation" class="nav-link" data-scroll-target="#mathematical-formulation">Mathematical Formulation</a></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results">Results</a></li>
+  </ul></li>
+  <li><a href="#state-distributions" id="toc-state-distributions" class="nav-link" data-scroll-target="#state-distributions">State Distributions</a>
+  <ul class="collapse">
+  <li><a href="#maximum-mean-discrepancy-mmd" id="toc-maximum-mean-discrepancy-mmd" class="nav-link" data-scroll-target="#maximum-mean-discrepancy-mmd">Maximum Mean Discrepancy (MMD)</a></li>
+  <li><a href="#witness-function-plots" id="toc-witness-function-plots" class="nav-link" data-scroll-target="#witness-function-plots">Witness Function Plots</a></li>
+  <li><a href="#results-2" id="toc-results-2" class="nav-link" data-scroll-target="#results-2">Results</a></li>
+  </ul></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Imitation Learning Deep Dive</h1>
+<p class="subtitle lead">Why Imitation Learning Isn’t Just Supervised Learning</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">reinforcement-learning</div>
+  </div>
+  </div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">November 23, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<hr>
+<p>Source code is available here: <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive">imitation-learning-deep-dive</a>.</p>
+<hr>
+<p>Everytime I try to explain a reinforcement learning concept to a friend, I inevitaby hear some version of <em>so it’s just normal machine learning, but in a different context?</em> This is actually not true, and understanding why is a very informative exercise. The misconception is easiest to fall into in an imitation learning setting, so that’s what I’m going to focus on here.</p>
+<blockquote class="blockquote">
+<p><strong>NOTE</strong>: I have tried to keep the mathematical notation to a minimum, as I want to focus on conceptual understanding rather than formalism. However, this post does assume that you understand the basic formalism of RL theory.</p>
+</blockquote>
+<section id="environments" class="level1">
+<h1>Environments</h1>
+<p>Before diving into anything, I want to go over the environments that I’ve chosen for this post.</p>
+<section id="pickplacev3-metaworld" class="level2">
+<h2 class="anchored" data-anchor-id="pickplacev3-metaworld"><a href="https://metaworld.farama.org/benchmark/task_descriptions/#pick-place">PickPlaceV3</a> (Metaworld)</h2>
+<p>PickPlaceV3 is a robotic manipulation environment from the Metaworld benchmark. The task involves controlling a robotic arm to pick up an object and place it at a target location:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/env_resets.mp4"></video></div>
+<p>The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/pick_place_v3.py#L68">observation space</a> includes the positions and velocities of the robot’s joints, as well as the position of the object and the target. The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/pick_place_v3.py#L92">action space</a> corresponds to the control commands sent to the robot’s actuators.</p>
+<p>The environment <a href="https://github.com/Farama-Foundation/Metaworld/blob/main/metaworld/policies/sawyer_pick_place_v3_policy.py">includes an oracle policy</a> that solves the task with a 100% success rate: </p><div class="quarto-video"><video id="video_shortcode_videojs_video6" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/oracle__success.mp4"></video></div><p></p>
+</section>
+<section id="lunarlandercontinuousv3-gymnasium" class="level2">
+<h2 class="anchored" data-anchor-id="lunarlandercontinuousv3-gymnasium"><a href="https://gymnasium.farama.org/environments/box2d/lunar_lander/">LunarLanderContinuousV3</a> (Gymnasium)</h2>
+<p>LunarLanderContinuousV3 is a continuous control version of the classic Lunar Lander environment. The goal is to safely land a spacecraft on the moon’s surface by controlling its engines. Every reset of the environment results in a different moon terrain, as well as a slightly different initial state for the lander:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/env_resets.mp4"></video></div>
+<p>The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/lunar_lander_continuous_v3.py#L38">observation space</a> in LunarLanderContinuousV3 typically includes the lander’s position, velocity, angle, and angular velocity, while the <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/lunar_lander_continuous_v3.py#L62">action space</a> corresponds to the continuous thrust commands for the lander’s two engines.</p>
+<p>Again, Gymnasium provides a <a href="https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/box2d/lunar_lander.py#L808">heuristic policy</a> that solves the task with a high success rate. I have used this to generate expert demonstrations:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video3" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/oracle__success.mp4"></video></div>
+</section>
+<section id="carracingv3-gymnasium" class="level2">
+<h2 class="anchored" data-anchor-id="carracingv3-gymnasium"><a href="https://gymnasium.farama.org/environments/box2d/car_racing/">CarRacingV3</a> (Gymnasium)</h2>
+<p>CarRacingV3 is a continuous control environment where the agent must drive a car around a procedurally generated track.</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video4" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/env_resets.mp4"></video></div>
+<p>The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L226">observation space</a> includes the a bunch of dynamic variables about the car’s position, velocity, and orientation, while the <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L242">action space</a> is very simple - consisting of acontinuous steering, acceleration, and braking signals.</p>
+<p>Gymnasium doesn’t provide an oracle or this environment, but I had AI generate a <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L136">heuristic policy</a> that has a ~90% success rate. I used it to generate expert demonstrations:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video5" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/oracle__success.mp4"></video></div>
+<hr>
+<p>Ok, now let’s get back to some theory:</p>
+</section>
+</section>
+<section id="reinforcement-learning" class="level1">
+<h1>Reinforcement Learning</h1>
+<p>The basic goal of any reinforcement learning algorithm is to learn a policy <span class="math inline">\(\pi\)</span> that outputs an action <span class="math inline">\(a_t\)</span> given a state <span class="math inline">\(s_t\)</span>. At it’s core, this often boils down to training a neural network to act as a policy function <span class="math inline">\(\pi_\theta(s_t) \approx a_t\)</span>:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  A["$$s_t$$"] --&gt; B{"$$\pi_\theta$$"} --&gt; C[$$a_t$$]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>In most RL settings, training this policy requires a lot of clever tricks because we don’t know what the optimal action <span class="math inline">\(a^*_t\)</span> is for a given <span class="math inline">\(s_t\)</span>. We have to explore the environment, estimate how good an action is, and deal with the inherent instability of the entire process.</p>
+</section>
+<section id="imitation-learning-il" class="level1">
+<h1>Imitation Learning (IL)</h1>
+<p>However, in an IL setting, you start with a dataset of expert demonstrations, and you <em>do</em> know the optimal action <span class="math inline">\(a^*_t\)</span> for each state <span class="math inline">\(s_t\)</span> in that dataset. So the process of training <span class="math inline">\(\pi_\theta\)</span> looks something like this:</p>
+<section id="training" class="level2">
+<h2 class="anchored" data-anchor-id="training">Training</h2>
+<ol type="1">
+<li>First, you gather a set of expert demonstrations: <span class="math display">\[
+\mathcal{D}^* = \{(s_t, a^*_t)\}_{t=1}^N
+\]</span> where each <span class="math inline">\((s_t, a^*_t)\)</span> pair represents the state and the corresponding action taken by the expert.</li>
+</ol>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  A{Expert} --&gt; B["$$𝒟^*$$"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<ol start="2" type="1">
+<li>Next, you train your policy <span class="math inline">\(\pi_\theta\)</span> to ‘imitate’ the expert by minimizing the loss between its predicted actions and the expert actions on this dataset. And typically, you’d use a supervised learning loss function (like mean squared error or cross-entropy) for this:</li>
+</ol>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  A{"$$\pi_{\theta_0}$$"} --&gt; B(Supervised Training)
+  C{Expert} --&gt; D["$$𝒟^*$$"] --&gt; B
+  B --&gt; E{"$$\pi_\theta$$"}
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>At this point, you’re probably thinking: “this is basically supervised learning, but in a different context!”. And you’re absolutely right.</p>
+<p>In a supervised learning setting, you typically have input-output pairs and your goal is to learn a mapping from inputs to outputs. So far, imitation learning fits this mold perfectly (with the states <span class="math inline">\(s_t\)</span> as the inputs, and the expert actions <span class="math inline">\(a^*_t\)</span> as the outputs).</p>
+<p>Things start to get tricky when the policy is deployed in the real environment.</p>
+<section id="trained-agents" class="level3">
+<h3 class="anchored" data-anchor-id="trained-agents">Trained Agents!</h3>
+<p>Visually inspecting the behaviour of the trained agents when they are deployed in the environments can give us an intuitive sense of how well the imitation learning process has captured the expert’s behavior:</p>
+<section id="carracingv3" class="level4">
+<h4 class="anchored" data-anchor-id="carracingv3">CarRacingV3</h4>
+<p>Let’s start with an example from the CarRacingV3Env, because the discrepancies we want to focus on show up very dramatically in it:</p>
+<ul>
+<li>The learned policy often runs the car into the grass (check the 0:15 second mark) <div class="quarto-video"><video id="video_shortcode_videojs_video7" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/bc_failures_oracle_successes/127858330__bc_agent.mp4"></video></div></li>
+<li>This is something that almost never happens in expert demonstrations. Consider the following expert demonstration on the exact same instance of the environment: <div class="quarto-video"><video id="video_shortcode_videojs_video8" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/bc_failures_oracle_successes/127858330__oracle.mp4"></video></div></li>
+</ul>
+</section>
+<section id="lunarlandercontinuousv3" class="level4">
+<h4 class="anchored" data-anchor-id="lunarlandercontinuousv3">LunarLanderContinuousV3</h4>
+<p>In this environment, we often see the trained agent ‘crash-lands’ the vehicle. This is in stark contrast to the expert demonstrations, where the landings are typically smooth and controlled:</p>
+<ul>
+<li>The oracle is able to execute a controlled and precise landing: <div class="quarto-video"><video id="video_shortcode_videojs_video9" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_failures_oracle_successes/127858328__oracle.mp4"></video></div></li>
+<li>In the same exact instance of the environment, the trained agent crash-lands because it switches on the bottom thruster just a tiny bit late: <div class="quarto-video"><video id="video_shortcode_videojs_video10" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_failures_oracle_successes/127858328__bc_agent.mp4"></video></div></li>
+</ul>
+<p>This is a great example, as it perfectly exemplifies how small deviations in the agent’s actions (compared to the expert) - even if seemingly insignificant - can lead to drastically different outcomes in the environment.</p>
+</section>
+<section id="pickplacev3" class="level4">
+<h4 class="anchored" data-anchor-id="pickplacev3">PickPlaceV3</h4>
+<p>This environment is actually quite a simple one (the task is actually only one in a suite of tasks, <em>all</em> of which are supposed to be learned by <em>one agent</em>).</p>
+<p>As such, we don’t see much visual difference between the expert and trained agent:</p>
+<ul>
+<li>The oracle: <div class="quarto-video"><video id="video_shortcode_videojs_video11" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/oracle__success.mp4"></video></div></li>
+<li>The trained agent: <div class="quarto-video"><video id="video_shortcode_videojs_video12" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/bc_agent__success.mp4"></video></div></li>
+</ul>
+<p>However, in later sections we will see that statistical analyses bring biases and subtle discrepancies to light.</p>
+<hr>
+<p>Ok, with these visual examples and intuition in mind, let’s get back to some theory.</p>
+</section>
+</section>
+</section>
+</section>
+<section id="inference-in-rl" class="level1">
+<h1>Inference in RL</h1>
+<p>Unlike standard supervised learning, the inputs (states) that your policy encounters during deployment are influenced by the policy’s own actions. This is the crux of why imitation learning, despite its superficial similarity to supervised learning, can exhibit behaviors that are not captured by traditional supervised learning theory. This is often termed <em>covariate shift</em>.</p>
+<section id="closed-loop-operation" class="level2">
+<h2 class="anchored" data-anchor-id="closed-loop-operation">Closed-Loop Operation</h2>
+<p>These flow charts should make the idea obvious. During training, the policy sees <span class="math inline">\((s_t, a_t)\)</span> pairs in a vaccum:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  D["$$s_{t}$$"] --&gt; A{Trained Policy} --&gt; B[$$a_t$$]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>But during deployment, the policy interacts with it’s environment. It sends it actions to an environment:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  D["$$s_{t}$$"] --&gt; A{Trained Policy} --&gt; B[$$a_t$$] --&gt; C{Environment}
+  
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>And that influences the state that it sees next:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  D["$$s_{t+1}$$"] --&gt; A{Trained Policy} --&gt; B[$$a_t$$] --&gt; C{Environment} 
+  C --&gt; D
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<blockquote class="blockquote">
+<p>This is often called <em>closed-loop operation</em>, and it is usually the default mode when the policy is actually deployed. But you can choose to evaluate the policy in a controlled setting where the states are provided externally, rather than being influenced by the policy’s own actions; this is often referred to as <em>open-loop evaluation</em>.</p>
+</blockquote>
+<p>What is important to understand is that covariate shift is an unavoidable aspect of RL. The policy is trained on a distribution of states that is generated by the expert. During deployment, it encounters a different distribution of states that is generated by its own actions. This mismatch can lead to compounding errors and poor performance, even if the policy performs well on the training data.</p>
+</section>
+<section id="trajectories" class="level2">
+<h2 class="anchored" data-anchor-id="trajectories">Trajectories</h2>
+<p>In order to dig deeper into this, I’m going to briefly intorduce the concept of <em>trajectories</em>. A trajectory is a sequence of states and actions that an agent experiences over time:</p>
+<p><span class="math display">\[
+\tau = (s_0, a_0, s_1, a_1, s_2, a_2, \dots, s_T)
+\]</span></p>
+<p>This sequence depends on the policy <span class="math inline">\(a_t \gets \pi(s_t)\)</span> that the agent uses. For the expert, trajectories are generated according to the expert policy (<span class="math inline">\(\tau_{\pi^*} \sim \pi^*\)</span>), while for the learned policy, trajectories are generated according to the learned policy (<span class="math inline">\(\tau_{\pi_\theta} \sim \pi_\theta\)</span>). Comparing the set of states and actions in these trajectories helps us understand how the learned policy deviates from the expert and how the state distributions differ between training and deployment.</p>
+<hr>
+<p>Ok, now onto the fun part of actually visualizing all of this!</p>
+</section>
+</section>
+<section id="analyzing-policy-failures-covariate-shifts" class="level1">
+<h1>Analyzing Policy Failures &amp; Covariate Shifts</h1>
+<p>In this section, I’m going to go beyond a visual inspection of the trained agents. I’ll show you some ways to quantitatively analyze policy failures and covariate shifts by examining action discrepancies and state distributions.</p>
+<section id="action-discrepancies" class="level2">
+<h2 class="anchored" data-anchor-id="action-discrepancies">Action Discrepancies</h2>
+<p>The things we’ll do here can get a bit confusing, so let’s go step-by-step. First, we’ll understand the underlying mathematics.</p>
+<section id="mathematical-formulation" class="level3">
+<h3 class="anchored" data-anchor-id="mathematical-formulation">Mathematical Formulation</h3>
+<p>We want to analyze the discrepancies between the expert’s actions and the actions taken by the learned policy. However, this only makes sense if we are comparing actions taken on the same states.</p>
+<ol type="1">
+<li><p>Therefore, the first thing we’ll do is to choose a trajectory. Let’s say we pick one of the expert demonstration trajectories <span class="math inline">\(\tau \sim \pi^*\)</span>. We’ll abuse notation a bit in this section and add a <span class="math inline">\(\cdot^*\)</span> to anything associated with these expert trajectories: <span class="math display">\[
+\tau^* = (s_0^*, a_0^*, s_1^*, a_1^*, ..., s_T^*)
+\]</span></p></li>
+<li><p>Next, we’ll query the learned policy <span class="math inline">\(\pi_\theta\)</span> on each state in <span class="math inline">\(\tau^*\)</span>: <span class="math display">\[
+a^\theta_t = \pi_\theta(s_t^*) \quad \forall t \in \{0, 1, ..., T-1\}
+\]</span> So, <span class="math inline">\(a^\theta_t\)</span> represents the action the learned policy would have taken if it encountered the expert state <span class="math inline">\(s_t^*\)</span>.</p></li>
+</ol>
+<blockquote class="blockquote">
+<p><strong>NOTE</strong>: This is an example of <em>open-loop evaluation</em>, where we evaluate the learned policy on the states visited by the expert, rather than letting the policy interact with the environment and generate its own states.</p>
+</blockquote>
+<ol start="3" type="1">
+<li><p>Now we have a set of comparable action pairs (generated from the states <span class="math inline">\(s^*_t\)</span> visited by the oracle): <span class="math display">\[
+A^* = \{(a_0^*, a^\theta_0), (a_1^*, a^\theta_1), ..., (a_{T-1}^*, a^\theta_{T-1})\} \sim \tau^*
+\]</span></p></li>
+<li><p>If we go through the same steps, but instead start with a trajectory generated by the learned policy <span class="math inline">\(\tau \sim \pi_\theta\)</span>, we would obtain a different set of comparable action pairs: <span class="math display">\[
+A^\theta = \{(a_0^*, a^\theta_0), (a_1^*, a^\theta_1), ..., (a_{T-1}^*, a^\theta_{T-1})\} \sim \tau^\theta
+\]</span></p></li>
+</ol>
+<blockquote class="blockquote">
+<p>Note that we are only able to do this because we are operating in a toy setup where we have a <em>queryable</em> oracle policy. That is, we are able to do this: <span class="math display">\[
+a_t^* \gets \pi^*(s^\theta_t)
+\]</span> In most real-world scenarios (like self-driving), you won’t have an oracle, and it definitely won’t be easy to query your expert for the ‘correct’ action given an arbitrary state.</p>
+</blockquote>
+<ol start="5" type="1">
+<li>Now, we can calculate the distance between each pair of actions in <span class="math inline">\(A^*\)</span> and <span class="math inline">\(A^\theta\)</span>, and get two populations of <em>action discrepancies</em>: <span class="math display">\[
+\Delta A^* = \{\|a_0^* - a^\theta_0\|, \|a_1^* - a^\theta_1\|, ..., \|a_{T-1}^* - a^\theta_{T-1}\|\} \sim \tau^*
+\]</span> <span class="math display">\[
+\Delta A^\theta = \{\|a_0^* - a^\theta_0\|, \|a_1^* - a^\theta_1\|, ..., \|a_{T-1}^* - a^\theta_{T-1}\|\} \sim \tau^\theta
+\]</span></li>
+</ol>
+</section>
+<section id="results" class="level3">
+<h3 class="anchored" data-anchor-id="results">Results</h3>
+<section id="lunarlandercontinuousv3-1" class="level4">
+<h4 class="anchored" data-anchor-id="lunarlandercontinuousv3-1">LunarLanderContinuousV3</h4>
+<p>Let’s start with the Lunar Lander environment. If we examine the two plots, we clearly see that the action discrepancies are higher for the learned policy (BCAgent) trajectories: <img src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/action_discrepancies__violin_plot.png" class="img-fluid" alt="AD_violin_lunar_lander"></p>
+<p>If we see the action discrepancies over time, we can see that they tend to increase as time passes. <img src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/action_discrepancies__line_plot.png" class="img-fluid" alt="AD_line_lunar_lander"></p>
+<section id="edge-case---long-episodes" class="level5">
+<h5 class="anchored" data-anchor-id="edge-case---long-episodes">Edge Case - Long Episodes</h5>
+<p>The plot also indicates that there must be a small number of very long episodes where the BC Agent couldn’t figure out what to do. That’s why there is high variability in later timesteps (where there is no corresponding data for the oracle’s trajectories). Here’s a video of the learned policy in one of those very long episodes: </p><div class="quarto-video"><video id="video_shortcode_videojs_video13" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_agent__long_episode.mp4"></video></div><p></p>
+<p>It’s another great demonstration of how the trained agent can end up in states that the oracle/expert demonstrations never capture. In this case, we see the agent ending up in a state where it is just at the boundary of the landing stage. It has learned to push itself into the landing area using it’s lateral thruster, but it doesn’t quite know when to stop.</p>
+</section>
+</section>
+<section id="pickplacev3-1" class="level4">
+<h4 class="anchored" data-anchor-id="pickplacev3-1">PickPlaceV3</h4>
+<p>Remember how we couldn’t really see a difference between the oracle and the trained agent when we visually inspected them? Interstingly, the action discrepancy plots do show a clear trend (even though it is probably inconsequential in the actual environment as the trained agent’s attempts all result in succesful task completion): <img src="imitation-learning-deep-dive/out/pick-place-v3/action_discrepancies__violin_plot.png" class="img-fluid" alt="AD_violin_pick_place"></p>
+<p>The line plot shows that the action discrepancy flares up somehwere in the middle of the episodes. This is likely the point when the agent is attempting to pick up the puck: <img src="imitation-learning-deep-dive/out/pick-place-v3/action_discrepancies__line_plot.png" class="img-fluid" alt="AD_line_pick_place"></p>
+</section>
+<section id="carracingv3-1" class="level4">
+<h4 class="anchored" data-anchor-id="carracingv3-1">CarRacingV3</h4>
+<p>For this environment, the results are a lot more chaotic (for example, the action discrepancy is larger on the oracle trajectories!). I haven’t quite figured out exactly why we are seeing what we are seeing, but I suspect it has a lot to do with the fact that the oracle doesn’t have a perfect success rate itself: <img src="imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__violin_plot.png" class="img-fluid" alt="AD_violin_car_racing"></p>
+<p>Nonetheless, the time series plot can help guide further investigation by telling us which timesteps to look into: <img src="imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__line_plot.png" class="img-fluid" alt="AD_line_car_racing"></p>
+<hr>
+<p>Ok, now onto investigating the state distributions.</p>
+</section>
+</section>
+</section>
+<section id="state-distributions" class="level2">
+<h2 class="anchored" data-anchor-id="state-distributions">State Distributions</h2>
+<p>I’ve developed some plots to visualize the difference in oracle and trained agent state distributions. But because each state is a high-dimensional (more than 2 or 3 dimensional) data point, we need to come up with some interesting statistical techniques to effectively visualize these differences.</p>
+<p>So before we get into the actual plots, we’re going to understand the stats and maths used to generate those plots.</p>
+<section id="maximum-mean-discrepancy-mmd" class="level3">
+<h3 class="anchored" data-anchor-id="maximum-mean-discrepancy-mmd">Maximum Mean Discrepancy (MMD)</h3>
+<p>In order to understand the plots in this section, we need to take a small aside to understand Maximum Mean Discrepancy (MMD). MMD is a statistical measure that takes two populations of data points <span class="math inline">\(P\)</span> and <span class="math inline">\(Q\)</span>, and outputs a number that quantifies the difference between them. In our context:</p>
+<blockquote class="blockquote">
+<ul>
+<li><span class="math inline">\(P\)</span> is the set of states encountered by the expert policy (i.e., states <span class="math inline">\(s_t\)</span> coming from trajectories <span class="math inline">\(\tau \sim \pi^*\)</span>)</li>
+<li><span class="math inline">\(Q\)</span> is the set of states encountered by the learned policy (i.e., states <span class="math inline">\(s_t\)</span> coming from trajectories <span class="math inline">\(\tau \sim \pi_\theta\)</span>).</li>
+</ul>
+<p>The larger <span class="math inline">\(MMD^2(P,Q)\)</span> is, the more dissimilar the states visited by the expert and learned policies are.</p>
+</blockquote>
+<p>That is honestly all you need to know conceptually about MMD. If you want more mathematical details, you can read the next sub-section.</p>
+<section id="mathematical-formulation-of-mmd" class="level4">
+<h4 class="anchored" data-anchor-id="mathematical-formulation-of-mmd">Mathematical Formulation of MMD</h4>
+<p>This is the mathematical formulation of MMD: <span class="math display">\[
+\text{MMD}^2(P, Q) = \mathbb{E}_{x, x' \sim P}[k(x, x')] + \mathbb{E}_{y, y' \sim Q}[k(y, y')] - 2 \mathbb{E}_{x \sim P, y \sim Q}[k(x, y)]
+\]</span> Where <span class="math inline">\(k(x,y)\)</span> is a function that is larger the closer <span class="math inline">\(x\)</span> and <span class="math inline">\(y\)</span> are to each other in the feature space. This function is often referred to as a kernel, and a common choice is the Gaussian kernel: <span class="math display">\[
+k(x,y) = \exp\left(-\frac{\|x-y\|^2}{2\sigma^2}\right)
+\]</span></p>
+<p>Since <span class="math inline">\(k(x,y)\)</span> is larger when <span class="math inline">\(x\)</span> and <span class="math inline">\(y\)</span> are closer, the first two terms in the MMD formula measure how similar points withing <span class="math inline">\(P\)</span> (or <span class="math inline">\(Q\)</span>) are to each other, while the third term measures the similarity of pairs of points across the two distributions <span class="math inline">\(P\)</span> and <span class="math inline">\(Q\)</span>. Thus, the larger the value of <span class="math inline">\(MMD^2\)</span>, the more <em>dissimilar</em> the two distributions are.</p>
+<p>In practice, the expectations above just become averages over the entire set of states found in the trajectories gathered by the respective policies.</p>
+</section>
+<section id="results-1" class="level4">
+<h4 class="anchored" data-anchor-id="results-1">Results</h4>
+<p>All except car-racing show a clear trend where the MMD increases over time, indicating that the learned agent and oracles’ trajectories drift from each other as timesteps increase. This makes sense, as we expect a learned agent’s mistakes to compund as it operates in closed-loop fashion:</p>
+<section id="carracingv3-2" class="level5">
+<h5 class="anchored" data-anchor-id="carracingv3-2">CarRacingV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="imitation-learning-deep-dive/out/car-racing-v3/state_distributions__mmd_over_time.png" class="img-fluid figure-img"></p>
+<figcaption>MMD over timesteps car-racing</figcaption>
+</figure>
+</div>
+</section>
+<section id="lunarlandercontinuousv3-2" class="level5">
+<h5 class="anchored" data-anchor-id="lunarlandercontinuousv3-2">LunarLanderContinuousV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__mmd_over_time.png" class="img-fluid figure-img"></p>
+<figcaption>MMD over timesteps lunar-lander</figcaption>
+</figure>
+</div>
+</section>
+<section id="pickplacev3-2" class="level5">
+<h5 class="anchored" data-anchor-id="pickplacev3-2">PickPlaceV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="imitation-learning-deep-dive/out/pick-place-v3/state_distributions__mmd_over_time.png" class="img-fluid figure-img"></p>
+<figcaption>MMD over timesteps pick-place</figcaption>
+</figure>
+</div>
+</section>
+</section>
+</section>
+<section id="witness-function-plots" class="level3">
+<h3 class="anchored" data-anchor-id="witness-function-plots">Witness Function Plots</h3>
+<p>Now, actually visualizing the populations <span class="math inline">\(P\)</span> and <span class="math inline">\(Q\)</span> isn’t straightforward because the data points (states) are more than 3-dimensional (although dimensionality reduction techniques can help project these points into 2D or 3D, the dimensionality reduction process can distort the underlying information). Witness functions provide an alternative.</p>
+<p>Mathematically, they are defined as follows: <span class="math display">\[
+f(s) = \mathbb{E}_{x \sim P}[k(x, s)] - \mathbb{E}_{y \sim Q}[k(y, s)]
+\]</span></p>
+<blockquote class="blockquote">
+<p>The larger the value of <span class="math inline">\(f(s)\)</span>, the closer <span class="math inline">\(s\)</span> is to the distribution of states <span class="math inline">\(P\)</span> (states encountered by the expert policy) relative to distribution of states <span class="math inline">\(Q\)</span> (states encountered by the learned policy).</p>
+</blockquote>
+<p>They are a natural fit here because we can re-use many of the MMD computations for calculating the witness function of states within the two populations.</p>
+<p>Let’s see this in action in our chosen environments:</p>
+</section>
+<section id="results-2" class="level3">
+<h3 class="anchored" data-anchor-id="results-2">Results</h3>
+<p>These plots aren’t capturing too strong of a signal. But in general, we expect the oracle states (blue) to have higher values of <span class="math inline">\(f(s)\)</span> than the learned policy’s states (orange), reflecting that the oracle states are closer to the expert distribution relative to the states the learned policy encounters during its (closed-loop) rollouts.</p>
+<p>This trend is visible in all but the car-racing environment, consistent with our observations from the MMD plots:</p>
+<section id="carracingv3-3" class="level5">
+<h5 class="anchored" data-anchor-id="carracingv3-3">CarRacingV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="imitation-learning-deep-dive/out/car-racing-v3/state_distributions__witness_kde.png" class="img-fluid figure-img"></p>
+<figcaption>Witness function car-racing</figcaption>
+</figure>
+</div>
+</section>
+<section id="lunarlandercontinuousv3-3" class="level5">
+<h5 class="anchored" data-anchor-id="lunarlandercontinuousv3-3">LunarLanderContinuousV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__witness_kde.png" class="img-fluid figure-img"></p>
+<figcaption>Witness function lunar-lander</figcaption>
+</figure>
+</div>
+</section>
+<section id="pickplacev3-3" class="level5">
+<h5 class="anchored" data-anchor-id="pickplacev3-3">PickPlaceV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="imitation-learning-deep-dive/out/pick-place-v3/state_distributions__witness_kde.png" class="img-fluid figure-img"></p>
+<figcaption>Witness function pick-place</figcaption>
+</figure>
+</div>
+
+
+</section>
+</section>
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/rishabhmalviya\.github\.io");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+<script>videojs(video_shortcode_videojs_video1);</script>
+<script>videojs(video_shortcode_videojs_video2);</script>
+<script>videojs(video_shortcode_videojs_video3);</script>
+<script>videojs(video_shortcode_videojs_video4);</script>
+<script>videojs(video_shortcode_videojs_video5);</script>
+<script>videojs(video_shortcode_videojs_video6);</script>
+<script>videojs(video_shortcode_videojs_video7);</script>
+<script>videojs(video_shortcode_videojs_video8);</script>
+<script>videojs(video_shortcode_videojs_video9);</script>
+<script>videojs(video_shortcode_videojs_video10);</script>
+<script>videojs(video_shortcode_videojs_video11);</script>
+<script>videojs(video_shortcode_videojs_video12);</script>
+<script>videojs(video_shortcode_videojs_video13);</script>
+
+
+
+
+</body></html>

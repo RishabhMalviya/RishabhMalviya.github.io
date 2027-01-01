@@ -1,0 +1,25 @@
+[
+  {
+    "listing": "/blog/index.html",
+    "items": [
+      "/posts/imitation-learning-deep-dive/index.html",
+      "/posts/my-learnings-from-learning-reinforcement-learning/index.html"
+    ]
+  },
+  {
+    "listing": "/index.html",
+    "items": [
+      "/posts/imitation-learning-deep-dive/index.html",
+      "/posts/my-learnings-from-learning-reinforcement-learning/index.html"
+    ]
+  },
+  {
+    "listing": "/projects/index.html",
+    "items": [
+      "/projects/cfd-mlops/index.html",
+      "/projects/bsp/index.html",
+      "/projects/ml-deployment-template/index.html",
+      "/projects/snn-arduino/index.html"
+    ]
+  }
+]

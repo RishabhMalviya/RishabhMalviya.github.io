@@ -1,0 +1,466 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss  xmlns:atom="http://www.w3.org/2005/Atom" 
+      xmlns:media="http://search.yahoo.com/mrss/" 
+      xmlns:content="http://purl.org/rss/1.0/modules/content/" 
+      xmlns:dc="http://purl.org/dc/elements/1.1/" 
+      version="2.0">
+<channel>
+<title>Rishabh Malviya</title>
+<link>https://rishabhmalviya.github.io/blog/</link>
+<atom:link href="https://rishabhmalviya.github.io/blog/index.xml" rel="self" type="application/rss+xml"/>
+<description>ML engineer who takes ML systems from research to production.</description>
+<generator>quarto-1.11.10</generator>
+<lastBuildDate>Mon, 23 Nov 2026 00:00:00 GMT</lastBuildDate>
+<item>
+  <title>Imitation Learning Deep Dive</title>
+  <link>https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+<hr>
+<p>Source code is available here: <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive">imitation-learning-deep-dive</a>.</p>
+<hr>
+<p>Everytime I try to explain a reinforcement learning concept to a friend, I inevitaby hear some version of <em>so it’s just normal machine learning, but in a different context?</em> This is actually not true, and understanding why is a very informative exercise. The misconception is easiest to fall into in an imitation learning setting, so that’s what I’m going to focus on here.</p>
+<blockquote class="blockquote">
+<p><strong>NOTE</strong>: I have tried to keep the mathematical notation to a minimum, as I want to focus on conceptual understanding rather than formalism. However, this post does assume that you understand the basic formalism of RL theory.</p>
+</blockquote>
+<section id="environments" class="level1">
+<h1>Environments</h1>
+<p>Before diving into anything, I want to go over the environments that I’ve chosen for this post.</p>
+<section id="pickplacev3-metaworld" class="level2">
+<h2 class="anchored" data-anchor-id="pickplacev3-metaworld"><a href="https://metaworld.farama.org/benchmark/task_descriptions/#pick-place">PickPlaceV3</a> (Metaworld)</h2>
+<p>PickPlaceV3 is a robotic manipulation environment from the Metaworld benchmark. The task involves controlling a robotic arm to pick up an object and place it at a target location:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/env_resets.mp4"></video></div>
+<p>The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/pick_place_v3.py#L68">observation space</a> includes the positions and velocities of the robot’s joints, as well as the position of the object and the target. The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/pick_place_v3.py#L92">action space</a> corresponds to the control commands sent to the robot’s actuators.</p>
+<p>The environment <a href="https://github.com/Farama-Foundation/Metaworld/blob/main/metaworld/policies/sawyer_pick_place_v3_policy.py">includes an oracle policy</a> that solves the task with a 100% success rate: </p><div class="quarto-video"><video id="video_shortcode_videojs_video6" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/oracle__success.mp4"></video></div><p></p>
+</section>
+<section id="lunarlandercontinuousv3-gymnasium" class="level2">
+<h2 class="anchored" data-anchor-id="lunarlandercontinuousv3-gymnasium"><a href="https://gymnasium.farama.org/environments/box2d/lunar_lander/">LunarLanderContinuousV3</a> (Gymnasium)</h2>
+<p>LunarLanderContinuousV3 is a continuous control version of the classic Lunar Lander environment. The goal is to safely land a spacecraft on the moon’s surface by controlling its engines. Every reset of the environment results in a different moon terrain, as well as a slightly different initial state for the lander:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video2" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/env_resets.mp4"></video></div>
+<p>The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/lunar_lander_continuous_v3.py#L38">observation space</a> in LunarLanderContinuousV3 typically includes the lander’s position, velocity, angle, and angular velocity, while the <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/lunar_lander_continuous_v3.py#L62">action space</a> corresponds to the continuous thrust commands for the lander’s two engines.</p>
+<p>Again, Gymnasium provides a <a href="https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/box2d/lunar_lander.py#L808">heuristic policy</a> that solves the task with a high success rate. I have used this to generate expert demonstrations:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video3" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/oracle__success.mp4"></video></div>
+</section>
+<section id="carracingv3-gymnasium" class="level2">
+<h2 class="anchored" data-anchor-id="carracingv3-gymnasium"><a href="https://gymnasium.farama.org/environments/box2d/car_racing/">CarRacingV3</a> (Gymnasium)</h2>
+<p>CarRacingV3 is a continuous control environment where the agent must drive a car around a procedurally generated track.</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video4" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/env_resets.mp4"></video></div>
+<p>The <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L226">observation space</a> includes the a bunch of dynamic variables about the car’s position, velocity, and orientation, while the <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L242">action space</a> is very simple - consisting of acontinuous steering, acceleration, and braking signals.</p>
+<p>Gymnasium doesn’t provide an oracle or this environment, but I had AI generate a <a href="https://github.com/RishabhMalviya/imitation-learning-deep-dive/blob/main/src/imitation_learning_deep_dive/envs/car_racing_v3.py#L136">heuristic policy</a> that has a ~90% success rate. I used it to generate expert demonstrations:</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video5" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/oracle__success.mp4"></video></div>
+<hr>
+<p>Ok, now let’s get back to some theory:</p>
+</section>
+</section>
+<section id="reinforcement-learning" class="level1">
+<h1>Reinforcement Learning</h1>
+<p>The basic goal of any reinforcement learning algorithm is to learn a policy <img src="https://latex.codecogs.com/png.latex?%5Cpi"> that outputs an action <img src="https://latex.codecogs.com/png.latex?a_t"> given a state <img src="https://latex.codecogs.com/png.latex?s_t">. At it’s core, this often boils down to training a neural network to act as a policy function <img src="https://latex.codecogs.com/png.latex?%5Cpi_%5Ctheta(s_t)%20%5Capprox%20a_t">:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  A["$$s_t$$"] --&gt; B{"$$\pi_\theta$$"} --&gt; C[$$a_t$$]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>In most RL settings, training this policy requires a lot of clever tricks because we don’t know what the optimal action <img src="https://latex.codecogs.com/png.latex?a%5E*_t"> is for a given <img src="https://latex.codecogs.com/png.latex?s_t">. We have to explore the environment, estimate how good an action is, and deal with the inherent instability of the entire process.</p>
+</section>
+<section id="imitation-learning-il" class="level1">
+<h1>Imitation Learning (IL)</h1>
+<p>However, in an IL setting, you start with a dataset of expert demonstrations, and you <em>do</em> know the optimal action <img src="https://latex.codecogs.com/png.latex?a%5E*_t"> for each state <img src="https://latex.codecogs.com/png.latex?s_t"> in that dataset. So the process of training <img src="https://latex.codecogs.com/png.latex?%5Cpi_%5Ctheta"> looks something like this:</p>
+<section id="training" class="level2">
+<h2 class="anchored" data-anchor-id="training">Training</h2>
+<ol type="1">
+<li>First, you gather a set of expert demonstrations: <img src="https://latex.codecogs.com/png.latex?%0A%5Cmathcal%7BD%7D%5E*%20=%20%5C%7B(s_t,%20a%5E*_t)%5C%7D_%7Bt=1%7D%5EN%0A"> where each <img src="https://latex.codecogs.com/png.latex?(s_t,%20a%5E*_t)"> pair represents the state and the corresponding action taken by the expert.</li>
+</ol>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  A{Expert} --&gt; B["$$𝒟^*$$"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<ol start="2" type="1">
+<li>Next, you train your policy <img src="https://latex.codecogs.com/png.latex?%5Cpi_%5Ctheta"> to ‘imitate’ the expert by minimizing the loss between its predicted actions and the expert actions on this dataset. And typically, you’d use a supervised learning loss function (like mean squared error or cross-entropy) for this:</li>
+</ol>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  A{"$$\pi_{\theta_0}$$"} --&gt; B(Supervised Training)
+  C{Expert} --&gt; D["$$𝒟^*$$"] --&gt; B
+  B --&gt; E{"$$\pi_\theta$$"}
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>At this point, you’re probably thinking: “this is basically supervised learning, but in a different context!”. And you’re absolutely right.</p>
+<p>In a supervised learning setting, you typically have input-output pairs and your goal is to learn a mapping from inputs to outputs. So far, imitation learning fits this mold perfectly (with the states <img src="https://latex.codecogs.com/png.latex?s_t"> as the inputs, and the expert actions <img src="https://latex.codecogs.com/png.latex?a%5E*_t"> as the outputs).</p>
+<p>Things start to get tricky when the policy is deployed in the real environment.</p>
+<section id="trained-agents" class="level3">
+<h3 class="anchored" data-anchor-id="trained-agents">Trained Agents!</h3>
+<p>Visually inspecting the behaviour of the trained agents when they are deployed in the environments can give us an intuitive sense of how well the imitation learning process has captured the expert’s behavior:</p>
+<section id="carracingv3" class="level4">
+<h4 class="anchored" data-anchor-id="carracingv3">CarRacingV3</h4>
+<p>Let’s start with an example from the CarRacingV3Env, because the discrepancies we want to focus on show up very dramatically in it:</p>
+<ul>
+<li>The learned policy often runs the car into the grass (check the 0:15 second mark) <div class="quarto-video"><video id="video_shortcode_videojs_video7" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/bc_failures_oracle_successes/127858330__bc_agent.mp4"></video></div></li>
+<li>This is something that almost never happens in expert demonstrations. Consider the following expert demonstration on the exact same instance of the environment: <div class="quarto-video"><video id="video_shortcode_videojs_video8" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/car-racing-v3/bc_failures_oracle_successes/127858330__oracle.mp4"></video></div></li>
+</ul>
+</section>
+<section id="lunarlandercontinuousv3" class="level4">
+<h4 class="anchored" data-anchor-id="lunarlandercontinuousv3">LunarLanderContinuousV3</h4>
+<p>In this environment, we often see the trained agent ‘crash-lands’ the vehicle. This is in stark contrast to the expert demonstrations, where the landings are typically smooth and controlled:</p>
+<ul>
+<li>The oracle is able to execute a controlled and precise landing: <div class="quarto-video"><video id="video_shortcode_videojs_video9" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_failures_oracle_successes/127858328__oracle.mp4"></video></div></li>
+<li>In the same exact instance of the environment, the trained agent crash-lands because it switches on the bottom thruster just a tiny bit late: <div class="quarto-video"><video id="video_shortcode_videojs_video10" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_failures_oracle_successes/127858328__bc_agent.mp4"></video></div></li>
+</ul>
+<p>This is a great example, as it perfectly exemplifies how small deviations in the agent’s actions (compared to the expert) - even if seemingly insignificant - can lead to drastically different outcomes in the environment.</p>
+</section>
+<section id="pickplacev3" class="level4">
+<h4 class="anchored" data-anchor-id="pickplacev3">PickPlaceV3</h4>
+<p>This environment is actually quite a simple one (the task is actually only one in a suite of tasks, <em>all</em> of which are supposed to be learned by <em>one agent</em>).</p>
+<p>As such, we don’t see much visual difference between the expert and trained agent:</p>
+<ul>
+<li>The oracle: <div class="quarto-video"><video id="video_shortcode_videojs_video11" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/oracle__success.mp4"></video></div></li>
+<li>The trained agent: <div class="quarto-video"><video id="video_shortcode_videojs_video12" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/pick-place-v3/bc_agent__success.mp4"></video></div></li>
+</ul>
+<p>However, in later sections we will see that statistical analyses bring biases and subtle discrepancies to light.</p>
+<hr>
+<p>Ok, with these visual examples and intuition in mind, let’s get back to some theory.</p>
+</section>
+</section>
+</section>
+</section>
+<section id="inference-in-rl" class="level1">
+<h1>Inference in RL</h1>
+<p>Unlike standard supervised learning, the inputs (states) that your policy encounters during deployment are influenced by the policy’s own actions. This is the crux of why imitation learning, despite its superficial similarity to supervised learning, can exhibit behaviors that are not captured by traditional supervised learning theory. This is often termed <em>covariate shift</em>.</p>
+<section id="closed-loop-operation" class="level2">
+<h2 class="anchored" data-anchor-id="closed-loop-operation">Closed-Loop Operation</h2>
+<p>These flow charts should make the idea obvious. During training, the policy sees <img src="https://latex.codecogs.com/png.latex?(s_t,%20a_t)"> pairs in a vaccum:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  D["$$s_{t}$$"] --&gt; A{Trained Policy} --&gt; B[$$a_t$$]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>But during deployment, the policy interacts with it’s environment. It sends it actions to an environment:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  D["$$s_{t}$$"] --&gt; A{Trained Policy} --&gt; B[$$a_t$$] --&gt; C{Environment}
+  
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<p>And that influences the state that it sees next:</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart LR
+  D["$$s_{t+1}$$"] --&gt; A{Trained Policy} --&gt; B[$$a_t$$] --&gt; C{Environment} 
+  C --&gt; D
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<blockquote class="blockquote">
+<p>This is often called <em>closed-loop operation</em>, and it is usually the default mode when the policy is actually deployed. But you can choose to evaluate the policy in a controlled setting where the states are provided externally, rather than being influenced by the policy’s own actions; this is often referred to as <em>open-loop evaluation</em>.</p>
+</blockquote>
+<p>What is important to understand is that covariate shift is an unavoidable aspect of RL. The policy is trained on a distribution of states that is generated by the expert. During deployment, it encounters a different distribution of states that is generated by its own actions. This mismatch can lead to compounding errors and poor performance, even if the policy performs well on the training data.</p>
+</section>
+<section id="trajectories" class="level2">
+<h2 class="anchored" data-anchor-id="trajectories">Trajectories</h2>
+<p>In order to dig deeper into this, I’m going to briefly intorduce the concept of <em>trajectories</em>. A trajectory is a sequence of states and actions that an agent experiences over time:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%0A%5Ctau%20=%20(s_0,%20a_0,%20s_1,%20a_1,%20s_2,%20a_2,%20%5Cdots,%20s_T)%0A"></p>
+<p>This sequence depends on the policy <img src="https://latex.codecogs.com/png.latex?a_t%20%5Cgets%20%5Cpi(s_t)"> that the agent uses. For the expert, trajectories are generated according to the expert policy (<img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cpi%5E*%7D%20%5Csim%20%5Cpi%5E*">), while for the learned policy, trajectories are generated according to the learned policy (<img src="https://latex.codecogs.com/png.latex?%5Ctau_%7B%5Cpi_%5Ctheta%7D%20%5Csim%20%5Cpi_%5Ctheta">). Comparing the set of states and actions in these trajectories helps us understand how the learned policy deviates from the expert and how the state distributions differ between training and deployment.</p>
+<hr>
+<p>Ok, now onto the fun part of actually visualizing all of this!</p>
+</section>
+</section>
+<section id="analyzing-policy-failures-covariate-shifts" class="level1">
+<h1>Analyzing Policy Failures &amp; Covariate Shifts</h1>
+<p>In this section, I’m going to go beyond a visual inspection of the trained agents. I’ll show you some ways to quantitatively analyze policy failures and covariate shifts by examining action discrepancies and state distributions.</p>
+<section id="action-discrepancies" class="level2">
+<h2 class="anchored" data-anchor-id="action-discrepancies">Action Discrepancies</h2>
+<p>The things we’ll do here can get a bit confusing, so let’s go step-by-step. First, we’ll understand the underlying mathematics.</p>
+<section id="mathematical-formulation" class="level3">
+<h3 class="anchored" data-anchor-id="mathematical-formulation">Mathematical Formulation</h3>
+<p>We want to analyze the discrepancies between the expert’s actions and the actions taken by the learned policy. However, this only makes sense if we are comparing actions taken on the same states.</p>
+<ol type="1">
+<li><p>Therefore, the first thing we’ll do is to choose a trajectory. Let’s say we pick one of the expert demonstration trajectories <img src="https://latex.codecogs.com/png.latex?%5Ctau%20%5Csim%20%5Cpi%5E*">. We’ll abuse notation a bit in this section and add a <img src="https://latex.codecogs.com/png.latex?%5Ccdot%5E*"> to anything associated with these expert trajectories: <img src="https://latex.codecogs.com/png.latex?%0A%5Ctau%5E*%20=%20(s_0%5E*,%20a_0%5E*,%20s_1%5E*,%20a_1%5E*,%20...,%20s_T%5E*)%0A"></p></li>
+<li><p>Next, we’ll query the learned policy <img src="https://latex.codecogs.com/png.latex?%5Cpi_%5Ctheta"> on each state in <img src="https://latex.codecogs.com/png.latex?%5Ctau%5E*">: <img src="https://latex.codecogs.com/png.latex?%0Aa%5E%5Ctheta_t%20=%20%5Cpi_%5Ctheta(s_t%5E*)%20%5Cquad%20%5Cforall%20t%20%5Cin%20%5C%7B0,%201,%20...,%20T-1%5C%7D%0A"> So, <img src="https://latex.codecogs.com/png.latex?a%5E%5Ctheta_t"> represents the action the learned policy would have taken if it encountered the expert state <img src="https://latex.codecogs.com/png.latex?s_t%5E*">.</p></li>
+</ol>
+<blockquote class="blockquote">
+<p><strong>NOTE</strong>: This is an example of <em>open-loop evaluation</em>, where we evaluate the learned policy on the states visited by the expert, rather than letting the policy interact with the environment and generate its own states.</p>
+</blockquote>
+<ol start="3" type="1">
+<li><p>Now we have a set of comparable action pairs (generated from the states <img src="https://latex.codecogs.com/png.latex?s%5E*_t"> visited by the oracle): <img src="https://latex.codecogs.com/png.latex?%0AA%5E*%20=%20%5C%7B(a_0%5E*,%20a%5E%5Ctheta_0),%20(a_1%5E*,%20a%5E%5Ctheta_1),%20...,%20(a_%7BT-1%7D%5E*,%20a%5E%5Ctheta_%7BT-1%7D)%5C%7D%20%5Csim%20%5Ctau%5E*%0A"></p></li>
+<li><p>If we go through the same steps, but instead start with a trajectory generated by the learned policy <img src="https://latex.codecogs.com/png.latex?%5Ctau%20%5Csim%20%5Cpi_%5Ctheta">, we would obtain a different set of comparable action pairs: <img src="https://latex.codecogs.com/png.latex?%0AA%5E%5Ctheta%20=%20%5C%7B(a_0%5E*,%20a%5E%5Ctheta_0),%20(a_1%5E*,%20a%5E%5Ctheta_1),%20...,%20(a_%7BT-1%7D%5E*,%20a%5E%5Ctheta_%7BT-1%7D)%5C%7D%20%5Csim%20%5Ctau%5E%5Ctheta%0A"></p></li>
+</ol>
+<blockquote class="blockquote">
+<p>Note that we are only able to do this because we are operating in a toy setup where we have a <em>queryable</em> oracle policy. That is, we are able to do this: <img src="https://latex.codecogs.com/png.latex?%0Aa_t%5E*%20%5Cgets%20%5Cpi%5E*(s%5E%5Ctheta_t)%0A"> In most real-world scenarios (like self-driving), you won’t have an oracle, and it definitely won’t be easy to query your expert for the ‘correct’ action given an arbitrary state.</p>
+</blockquote>
+<ol start="5" type="1">
+<li>Now, we can calculate the distance between each pair of actions in <img src="https://latex.codecogs.com/png.latex?A%5E*"> and <img src="https://latex.codecogs.com/png.latex?A%5E%5Ctheta">, and get two populations of <em>action discrepancies</em>: <img src="https://latex.codecogs.com/png.latex?%0A%5CDelta%20A%5E*%20=%20%5C%7B%5C%7Ca_0%5E*%20-%20a%5E%5Ctheta_0%5C%7C,%20%5C%7Ca_1%5E*%20-%20a%5E%5Ctheta_1%5C%7C,%20...,%20%5C%7Ca_%7BT-1%7D%5E*%20-%20a%5E%5Ctheta_%7BT-1%7D%5C%7C%5C%7D%20%5Csim%20%5Ctau%5E*%0A"> <img src="https://latex.codecogs.com/png.latex?%0A%5CDelta%20A%5E%5Ctheta%20=%20%5C%7B%5C%7Ca_0%5E*%20-%20a%5E%5Ctheta_0%5C%7C,%20%5C%7Ca_1%5E*%20-%20a%5E%5Ctheta_1%5C%7C,%20...,%20%5C%7Ca_%7BT-1%7D%5E*%20-%20a%5E%5Ctheta_%7BT-1%7D%5C%7C%5C%7D%20%5Csim%20%5Ctau%5E%5Ctheta%0A"></li>
+</ol>
+</section>
+<section id="results" class="level3">
+<h3 class="anchored" data-anchor-id="results">Results</h3>
+<section id="lunarlandercontinuousv3-1" class="level4">
+<h4 class="anchored" data-anchor-id="lunarlandercontinuousv3-1">LunarLanderContinuousV3</h4>
+<p>Let’s start with the Lunar Lander environment. If we examine the two plots, we clearly see that the action discrepancies are higher for the learned policy (BCAgent) trajectories: <img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/lunar-lander-continuous-v3/action_discrepancies__violin_plot.png" class="img-fluid" alt="AD_violin_lunar_lander"></p>
+<p>If we see the action discrepancies over time, we can see that they tend to increase as time passes. <img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/lunar-lander-continuous-v3/action_discrepancies__line_plot.png" class="img-fluid" alt="AD_line_lunar_lander"></p>
+<section id="edge-case---long-episodes" class="level5">
+<h5 class="anchored" data-anchor-id="edge-case---long-episodes">Edge Case - Long Episodes</h5>
+<p>The plot also indicates that there must be a small number of very long episodes where the BC Agent couldn’t figure out what to do. That’s why there is high variability in later timesteps (where there is no corresponding data for the oracle’s trajectories). Here’s a video of the learned policy in one of those very long episodes: </p><div class="quarto-video"><video id="video_shortcode_videojs_video13" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title=""><source src="imitation-learning-deep-dive/out/lunar-lander-continuous-v3/bc_agent__long_episode.mp4"></video></div><p></p>
+<p>It’s another great demonstration of how the trained agent can end up in states that the oracle/expert demonstrations never capture. In this case, we see the agent ending up in a state where it is just at the boundary of the landing stage. It has learned to push itself into the landing area using it’s lateral thruster, but it doesn’t quite know when to stop.</p>
+</section>
+</section>
+<section id="pickplacev3-1" class="level4">
+<h4 class="anchored" data-anchor-id="pickplacev3-1">PickPlaceV3</h4>
+<p>Remember how we couldn’t really see a difference between the oracle and the trained agent when we visually inspected them? Interstingly, the action discrepancy plots do show a clear trend (even though it is probably inconsequential in the actual environment as the trained agent’s attempts all result in succesful task completion): <img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/pick-place-v3/action_discrepancies__violin_plot.png" class="img-fluid" alt="AD_violin_pick_place"></p>
+<p>The line plot shows that the action discrepancy flares up somehwere in the middle of the episodes. This is likely the point when the agent is attempting to pick up the puck: <img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/pick-place-v3/action_discrepancies__line_plot.png" class="img-fluid" alt="AD_line_pick_place"></p>
+</section>
+<section id="carracingv3-1" class="level4">
+<h4 class="anchored" data-anchor-id="carracingv3-1">CarRacingV3</h4>
+<p>For this environment, the results are a lot more chaotic (for example, the action discrepancy is larger on the oracle trajectories!). I haven’t quite figured out exactly why we are seeing what we are seeing, but I suspect it has a lot to do with the fact that the oracle doesn’t have a perfect success rate itself: <img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__violin_plot.png" class="img-fluid" alt="AD_violin_car_racing"></p>
+<p>Nonetheless, the time series plot can help guide further investigation by telling us which timesteps to look into: <img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/car-racing-v3/action_discrepancies__line_plot.png" class="img-fluid" alt="AD_line_car_racing"></p>
+<hr>
+<p>Ok, now onto investigating the state distributions.</p>
+</section>
+</section>
+</section>
+<section id="state-distributions" class="level2">
+<h2 class="anchored" data-anchor-id="state-distributions">State Distributions</h2>
+<p>I’ve developed some plots to visualize the difference in oracle and trained agent state distributions. But because each state is a high-dimensional (more than 2 or 3 dimensional) data point, we need to come up with some interesting statistical techniques to effectively visualize these differences.</p>
+<p>So before we get into the actual plots, we’re going to understand the stats and maths used to generate those plots.</p>
+<section id="maximum-mean-discrepancy-mmd" class="level3">
+<h3 class="anchored" data-anchor-id="maximum-mean-discrepancy-mmd">Maximum Mean Discrepancy (MMD)</h3>
+<p>In order to understand the plots in this section, we need to take a small aside to understand Maximum Mean Discrepancy (MMD). MMD is a statistical measure that takes two populations of data points <img src="https://latex.codecogs.com/png.latex?P"> and <img src="https://latex.codecogs.com/png.latex?Q">, and outputs a number that quantifies the difference between them. In our context:</p>
+<blockquote class="blockquote">
+<ul>
+<li><img src="https://latex.codecogs.com/png.latex?P"> is the set of states encountered by the expert policy (i.e., states <img src="https://latex.codecogs.com/png.latex?s_t"> coming from trajectories <img src="https://latex.codecogs.com/png.latex?%5Ctau%20%5Csim%20%5Cpi%5E*">)</li>
+<li><img src="https://latex.codecogs.com/png.latex?Q"> is the set of states encountered by the learned policy (i.e., states <img src="https://latex.codecogs.com/png.latex?s_t"> coming from trajectories <img src="https://latex.codecogs.com/png.latex?%5Ctau%20%5Csim%20%5Cpi_%5Ctheta">).</li>
+</ul>
+<p>The larger <img src="https://latex.codecogs.com/png.latex?MMD%5E2(P,Q)"> is, the more dissimilar the states visited by the expert and learned policies are.</p>
+</blockquote>
+<p>That is honestly all you need to know conceptually about MMD. If you want more mathematical details, you can read the next sub-section.</p>
+<section id="mathematical-formulation-of-mmd" class="level4">
+<h4 class="anchored" data-anchor-id="mathematical-formulation-of-mmd">Mathematical Formulation of MMD</h4>
+<p>This is the mathematical formulation of MMD: <img src="https://latex.codecogs.com/png.latex?%0A%5Ctext%7BMMD%7D%5E2(P,%20Q)%20=%20%5Cmathbb%7BE%7D_%7Bx,%20x'%20%5Csim%20P%7D%5Bk(x,%20x')%5D%20+%20%5Cmathbb%7BE%7D_%7By,%20y'%20%5Csim%20Q%7D%5Bk(y,%20y')%5D%20-%202%20%5Cmathbb%7BE%7D_%7Bx%20%5Csim%20P,%20y%20%5Csim%20Q%7D%5Bk(x,%20y)%5D%0A"> Where <img src="https://latex.codecogs.com/png.latex?k(x,y)"> is a function that is larger the closer <img src="https://latex.codecogs.com/png.latex?x"> and <img src="https://latex.codecogs.com/png.latex?y"> are to each other in the feature space. This function is often referred to as a kernel, and a common choice is the Gaussian kernel: <img src="https://latex.codecogs.com/png.latex?%0Ak(x,y)%20=%20%5Cexp%5Cleft(-%5Cfrac%7B%5C%7Cx-y%5C%7C%5E2%7D%7B2%5Csigma%5E2%7D%5Cright)%0A"></p>
+<p>Since <img src="https://latex.codecogs.com/png.latex?k(x,y)"> is larger when <img src="https://latex.codecogs.com/png.latex?x"> and <img src="https://latex.codecogs.com/png.latex?y"> are closer, the first two terms in the MMD formula measure how similar points withing <img src="https://latex.codecogs.com/png.latex?P"> (or <img src="https://latex.codecogs.com/png.latex?Q">) are to each other, while the third term measures the similarity of pairs of points across the two distributions <img src="https://latex.codecogs.com/png.latex?P"> and <img src="https://latex.codecogs.com/png.latex?Q">. Thus, the larger the value of <img src="https://latex.codecogs.com/png.latex?MMD%5E2">, the more <em>dissimilar</em> the two distributions are.</p>
+<p>In practice, the expectations above just become averages over the entire set of states found in the trajectories gathered by the respective policies.</p>
+</section>
+<section id="results-1" class="level4">
+<h4 class="anchored" data-anchor-id="results-1">Results</h4>
+<p>All except car-racing show a clear trend where the MMD increases over time, indicating that the learned agent and oracles’ trajectories drift from each other as timesteps increase. This makes sense, as we expect a learned agent’s mistakes to compund as it operates in closed-loop fashion:</p>
+<section id="carracingv3-2" class="level5">
+<h5 class="anchored" data-anchor-id="carracingv3-2">CarRacingV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/car-racing-v3/state_distributions__mmd_over_time.png" class="img-fluid figure-img"></p>
+<figcaption>MMD over timesteps car-racing</figcaption>
+</figure>
+</div>
+</section>
+<section id="lunarlandercontinuousv3-2" class="level5">
+<h5 class="anchored" data-anchor-id="lunarlandercontinuousv3-2">LunarLanderContinuousV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__mmd_over_time.png" class="img-fluid figure-img"></p>
+<figcaption>MMD over timesteps lunar-lander</figcaption>
+</figure>
+</div>
+</section>
+<section id="pickplacev3-2" class="level5">
+<h5 class="anchored" data-anchor-id="pickplacev3-2">PickPlaceV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/pick-place-v3/state_distributions__mmd_over_time.png" class="img-fluid figure-img"></p>
+<figcaption>MMD over timesteps pick-place</figcaption>
+</figure>
+</div>
+</section>
+</section>
+</section>
+<section id="witness-function-plots" class="level3">
+<h3 class="anchored" data-anchor-id="witness-function-plots">Witness Function Plots</h3>
+<p>Now, actually visualizing the populations <img src="https://latex.codecogs.com/png.latex?P"> and <img src="https://latex.codecogs.com/png.latex?Q"> isn’t straightforward because the data points (states) are more than 3-dimensional (although dimensionality reduction techniques can help project these points into 2D or 3D, the dimensionality reduction process can distort the underlying information). Witness functions provide an alternative.</p>
+<p>Mathematically, they are defined as follows: <img src="https://latex.codecogs.com/png.latex?%0Af(s)%20=%20%5Cmathbb%7BE%7D_%7Bx%20%5Csim%20P%7D%5Bk(x,%20s)%5D%20-%20%5Cmathbb%7BE%7D_%7By%20%5Csim%20Q%7D%5Bk(y,%20s)%5D%0A"></p>
+<blockquote class="blockquote">
+<p>The larger the value of <img src="https://latex.codecogs.com/png.latex?f(s)">, the closer <img src="https://latex.codecogs.com/png.latex?s"> is to the distribution of states <img src="https://latex.codecogs.com/png.latex?P"> (states encountered by the expert policy) relative to distribution of states <img src="https://latex.codecogs.com/png.latex?Q"> (states encountered by the learned policy).</p>
+</blockquote>
+<p>They are a natural fit here because we can re-use many of the MMD computations for calculating the witness function of states within the two populations.</p>
+<p>Let’s see this in action in our chosen environments:</p>
+</section>
+<section id="results-2" class="level3">
+<h3 class="anchored" data-anchor-id="results-2">Results</h3>
+<p>These plots aren’t capturing too strong of a signal. But in general, we expect the oracle states (blue) to have higher values of <img src="https://latex.codecogs.com/png.latex?f(s)"> than the learned policy’s states (orange), reflecting that the oracle states are closer to the expert distribution relative to the states the learned policy encounters during its (closed-loop) rollouts.</p>
+<p>This trend is visible in all but the car-racing environment, consistent with our observations from the MMD plots:</p>
+<section id="carracingv3-3" class="level5">
+<h5 class="anchored" data-anchor-id="carracingv3-3">CarRacingV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/car-racing-v3/state_distributions__witness_kde.png" class="img-fluid figure-img"></p>
+<figcaption>Witness function car-racing</figcaption>
+</figure>
+</div>
+</section>
+<section id="lunarlandercontinuousv3-3" class="level5">
+<h5 class="anchored" data-anchor-id="lunarlandercontinuousv3-3">LunarLanderContinuousV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/lunar-lander-continuous-v3/state_distributions__witness_kde.png" class="img-fluid figure-img"></p>
+<figcaption>Witness function lunar-lander</figcaption>
+</figure>
+</div>
+</section>
+<section id="pickplacev3-3" class="level5">
+<h5 class="anchored" data-anchor-id="pickplacev3-3">PickPlaceV3</h5>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/imitation-learning-deep-dive/out/pick-place-v3/state_distributions__witness_kde.png" class="img-fluid figure-img"></p>
+<figcaption>Witness function pick-place</figcaption>
+</figure>
+</div>
+
+
+</section>
+</section>
+</section>
+</section>
+
+ ]]></description>
+  <category>reinforcement-learning</category>
+  <guid>https://rishabhmalviya.github.io/posts/imitation-learning-deep-dive/</guid>
+  <pubDate>Mon, 23 Nov 2026 00:00:00 GMT</pubDate>
+</item>
+<item>
+  <title>My Learnings from Learning Reinforcement Learning (WIP)</title>
+  <link>https://rishabhmalviya.github.io/posts/my-learnings-from-learning-reinforcement-learning/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+<p>My journey with reinforcement learning has been full of disillusionments. While it is undoubtedly a difficult subject, the way it is taught in most schools makes it even harder than it needs to be. I hope to present a better pedagogy for the subject here.</p>
+<section id="motivating-the-mathematical-framework" class="level2">
+<h2 class="anchored" data-anchor-id="motivating-the-mathematical-framework">Motivating the Mathematical Framework</h2>
+<p>We should begin by motivating why the mathematical framework is useful, and why each component is neccessary in the first place. For example, when you learn linear algebra for the first time, you can see that it will apply very generally to a wide variety of different spaces of objects (polynomials, audio signals, geometric vectors, higher dimensional vectors) and associated transformations. Similarly, we must make it obvious to students why the RL framework is the way it is by showing that it’s seemingly peculiar formulation is precisely what make it so widely applicable to such a wide variety of problems - ranging from turn-based games with discrete action spaces to robotic control with continuous action spaces of multiple dimenstions.</p>
+<p>For most students (including me) this takes a lot of time to understand, especially because we’ve been entrenched in the worlds of supervised and unsupervised learning for a long time. I believe that emphasizing a few specific aspects of the mathematical framework (which aren’t given sufficient importance in current curricula) would help make the uniqueness of RL quite apparent.</p>
+</section>
+<section id="simplifying-the-mathematical-framework" class="level2">
+<h2 class="anchored" data-anchor-id="simplifying-the-mathematical-framework">Simplifying the Mathematical Framework</h2>
+<p>The overall paradigm of RL is actually quite simple. You have an agent, you have an environment. If the agent interacts with the environment correctly, it gets rewards! And that’s the thing the agent is trained to maximize. Examples - game playing, robotics manipulation tasks.</p>
+<p>At the end of the day, all the shenanigans you do in RL are towards one goal and one goal only - learning a policy. That is, a mapping from state to action. If the agent learns a good policy, it will be able to get high rewards.</p>
+<section id="the-data-collection-problem" class="level3">
+<h3 class="anchored" data-anchor-id="the-data-collection-problem">The Data Collection Problem</h3>
+<p>The fact that you start with no data, and the only way to collect it is to interact with the environment. This is the real crux of what sets RL apart from other paradigms of ML. Your algorithm needs to collect data, and train a policy <em>simultaneously</em>. In most cases, the policy you collect data with is derived from the policy you are trying to train. This can create a viscious feedback loop where collecting data with a bad policy leads to bad training data, which the agent then never learns from.</p>
+<p>It would also help to explain how a lot of modern ML systems are actually RL systems. Take recommendation/feed systems for example. Sure, you train them using supervised techniques, but if you take a step back, you’ll realize that that is only the first step in the loop. The actual loop is this:</p>
+<ol type="1">
+<li>You train and deploy a feed/recommendation model (action)</li>
+<li>You let run/AB test the model in production and gather online metrics (reward).</li>
+<li>You re-train the algorithm by using everything at your disposal - previous models’ performance, seasonality information, data gathered from previous models’ user interactions (this is effectively the state)</li>
+</ol>
+</section>
+<section id="exploration-vs-exploitation" class="level3">
+<h3 class="anchored" data-anchor-id="exploration-vs-exploitation">Exploration vs Exploitation</h3>
+<p>The data collection problem naturally leads to the problem of exploration vs exploitation. I’m a little hesitant to say that this is ‘fundamental’ to RL. But it is so ubiquitous that a modern formulation of RL would probably need to take this into account.</p>
+<p>Every well-known and practically useful RL algorithm today achieves exploration by introducing randomization into the actions predicted by its policy. That is, instead of outputting one action given a state, we have the policy output a <strong>distribution</strong> over the action space (introduce notation). Then, we can choose to sample from the distribution with high noise (to encourage exploration) or with low noise (to encourage exploitation). (Explain with examples; robot arm and game playing)</p>
+</section>
+<section id="markov-ness" class="level3">
+<h3 class="anchored" data-anchor-id="markov-ness">Markov-ness</h3>
+<p>We are taught that the policy only needs to know the current state to decide the next action; and that this is where a computer/robot would differentiate itself from a human - the computer/robot looks at every state with fresh eyes, it is not psychologically affected by past bad moves. It only sees the truth - what moves lead to bad results and what moves lead to good ones.</p>
+<p>But Markov-ness isn’t truly inherent to the framework. Plenty of implementations out there work well because they consider a history of states (for example, early Atari agents took into account the last 4 frames of data).</p>
+<p>I think it is more instructive to classify this as part of the feature engineering for LR algorithms. If we engineer the features for the states smartly, then the states should have enough information for the agent to make good decisions about which action it should take. In this sense, the state evolution is ‘Markovian’, but this is only because we engineer states in such a way (not because RL inherently requires Markovian state evolution).</p>
+</section>
+<section id="value-functions" class="level3">
+<h3 class="anchored" data-anchor-id="value-functions">Value Functions</h3>
+<p>In particular, I think it is possible to develop all the theory of RL (<em>and</em> to motivate all the major algorithms) <em>without</em> first introducing the concept of a value functions. I believe it’s only necessary to introduce value functions as part of actor-crtitc algorithms.</p>
+<p>The only thing you need to introduce in the beginning is the idea that we want to maximize the expectation of the return (sum of discounted rewards). Defining something similar for each state (i.e., the value function) isn’t strictly necessary to understand deep RL. I feel like value functions make a lot of intuitive sense in game-playing, and they have stuck around in teaching curricula because RL was initially developed for game-playing (AlphaGo, AlphaZero, MuZero).</p>
+</section>
+<section id="the-unneccessary-dichotomy-of-on-policy-and-off-policy-algorithms" class="level3">
+<h3 class="anchored" data-anchor-id="the-unneccessary-dichotomy-of-on-policy-and-off-policy-algorithms">The Unneccessary Dichotomy of On-Policy and Off-Policy Algorithms</h3>
+<p>I have always found this to be an unneccessarily confusing distinction. In fact, is isn’t really a distinction, it is a continnum. You can choose to be more off-policy by using a lot of old data (with a large <code>ReplayBuffer</code>), or you can choose to be on-policy by using very little old data (with a small <code>ReplayBuffer</code>).</p>
+<p>Granted, some methods lend themselves more naturally to one side of the spectrum than the other (for example, PPO is often classified as on-policy because the clipping of the importance sampling term essentially renders it unable to make good use of old data). But that is just a design choice that you make when crafting your code. It isn’t some fundamental distinction in the space of RL algorithms, and should not be presented as such. In fact, I would say this distinction should not be taught at all. Maybe just as an afternote saying “the research community like to classify RL method into two categories…a number of tricks help make better use of old data (in what the research community dubs ‘off-policy’ algorithms)”.</p>
+</section>
+<section id="following-the-historical-evolution-of-the-subject-is-overrated" class="level3">
+<h3 class="anchored" data-anchor-id="following-the-historical-evolution-of-the-subject-is-overrated">Following The Historical Evolution of the Subject is Overrated</h3>
+<p>For one thing, I don’t think it is useful to teach ideas in the sequence in which they were discovered/invented. We’ve figured a lot of things out over the years, and it probably makes the most sense to go straight to the stuff that works.</p>
+<p>For example, we can probably skip tabular Q-learning completely. Once you’ve established the recursion relation for value functions, just go straight to DQNs and update the rules for them.</p>
+</section>
+<section id="everything-is-a-bag-of-tricks" class="level3">
+<h3 class="anchored" data-anchor-id="everything-is-a-bag-of-tricks">Everything is a Bag of Tricks</h3>
+<p>Also, we should be honest with students about the fact that at the end of the day, things proceed largely through trial and error. This is more art than science. Other than a high-level mathematical framework, most of the mathematics we introduce is (in my opinion) simply unneccessary.</p>
+<p>If you go through the papers for landmark algorithms like PPO/TD-MPC, you will very quickly find a paragraph/section buried somewhere in the paper that condenses a huge mess of tricks (and hyperparameter values for those tricks). Calling these ‘algorithms’ and naming them is unhelpful, in my opnion. What really matters is the combination of tricks that worked well in tandem.</p>
+<p>So, for example, instead of teaching students SAC, we would teach them about (1) entorpy maximization terms, (2) twin Q-networks, and (3) reparametrization tricks to allow back-prop directly through actor networks.</p>
+<p>I believe we’d be better equipping students by teaching them these individual tricks, and then presenting algorithms as particular instances where collections of tricks have worked well in tandem. What really needs to be learned is why the tricks work, along with an intuition for which tricks work well together.</p>
+</section>
+</section>
+<section id="connections-to-other-areas-of-study" class="level2">
+<h2 class="anchored" data-anchor-id="connections-to-other-areas-of-study">Connections to Other Areas of Study</h2>
+<section id="generative-model-and-distirbutional-nns" class="level3">
+<h3 class="anchored" data-anchor-id="generative-model-and-distirbutional-nns">Generative Model and Distirbutional NNs</h3>
+<p>Training neural networks that output distributions is tricky, because sampling isn’t really a differentiable operation.</p>
+</section>
+<section id="general-theory-of-computational-graphs-you-can-optimize-anything" class="level3">
+<h3 class="anchored" data-anchor-id="general-theory-of-computational-graphs-you-can-optimize-anything">General Theory of Computational Graphs (You can Optimize Anything!)</h3>
+<p>RL taught me a completely new way to think about deep learning. The parameters of a model need not be trained through a loss function (which is calculated with ground truth values). You could train it to maximize/minimize any quantity that it outputs!</p>
+<p>DDPG does exactly this. DDPG is what is called an actor-critic algorithm. This is just an umbrella term for an approach that has worked well for us. As usual, we try to train a policy (a.k.a, the ‘actor’). But we also train something called a value function (‘critic’). This value function takes in a state, and outputs the expected reward from that state. (Example with game playing). In DDPG, we do something really clever where we take a (state, action) pair from the replay buffer, pass it to the environment to see the next_state, and then pass it through the value function to see the value of the next_state. The actor is then trained to maximize the value of the next_state (no loss function or ground truth comparison involved)!</p>
+<hr>
+
+
+</section>
+</section>
+
+ ]]></description>
+  <category>reinforcement-learning</category>
+  <guid>https://rishabhmalviya.github.io/posts/my-learnings-from-learning-reinforcement-learning/</guid>
+  <pubDate>Fri, 12 Jun 2026 00:00:00 GMT</pubDate>
+</item>
+</channel>
+</rss>
